@@ -259,11 +259,12 @@ test('in the browser', together, async (t) => {
     await G.phase('pick'); await G.page.click('[data-rock="0"]'); await G.phase('ask', 7);
     assert.ok(await G.run(() => __run().q.related)); await G.answer(); assert.equal(await G.run(() => __run().found.at(-1).bright), false);
   });
+});
 
-  t.test('the 3D railway draws and the game plays in front of it', async (t) => {
-    const G = await open(t, { flat: false, size: [800, 600], wait: 40000 }); // about one picture a second without a graphics card
-    await G.play('express');
-    assert.ok(await G.run(() => __scene.detail.triangles) > 1000, 'the 3D scene is the one in use');
-    await G.answer(); assert.equal(await G.run(() => __run().right), 1);
-  });
+// By itself, after the others: drawn by the processor it holds up every other page of the same browser, and the game counts at most a quarter of a second for each picture.
+test('the 3D railway draws and the game plays in front of it', async (t) => {
+  const G = await open(t, { flat: false, size: [800, 600], wait: 40000 }); // about one picture a second without a graphics card
+  await G.play('express');
+  assert.ok(await G.run(() => __scene.detail.triangles) > 1000, 'the 3D scene is the one in use');
+  await G.answer(); assert.equal(await G.run(() => __run().right), 1);
 });
