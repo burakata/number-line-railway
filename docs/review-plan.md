@@ -1,6 +1,6 @@
 # Dış inceleme: ne yapalım, ne yapmayalım
 
-23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım yapıldı, sitede değil. Burak 3. adımın haritasını örnek ekrandan onayladı. 4. ve 5. adım öneridir.**
+23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım da aynı gün yapıldı ve siteye yüklendi. Burak 3. adımın haritasını örnek ekrandan onayladı. 4. ve 5. adım öneridir.**
 
 ## Somut hatalar
 
@@ -45,7 +45,7 @@
 | Haftalık özet | Kısmen | Gün, soru, ilk denemede doğru, yeni öğrenilenler. "+%7 gelişim" olmaz: sorular zorlaştıkça yüzde düşebilir |
 | Git ve tarayıcı testleri | Yapalım | Önce bu bilgisayarda Git. İncelemenin yedi testi yazılır |
 | Goods Yard | Yapalım, en son büyük iş | Bizim listemizde de birinciydi |
-| game.js'i bölmek | Yavaş yavaş | Dokunduğumuz parçayı ayırırız. Oyun çift tıklamayla açılmaya devam etmeli |
+| game.js'i bölmek | Yapalım | Burak istedi, bütün dosyalar için. Ayrıntı aşağıda. Oyun çift tıklamayla açılmaya devam etmeli |
 | Zengin soru modeli | Kullanılan kadar | İpucu, ilgili işlem, sık yanlışlar. Kullanılmayan alan eklenmez |
 | Göreve özel matematik (un tartmak, bilet satmak) | Şimdilik hayır | Ağırlık ve para üstü soruları henüz yok. Onlar gelince |
 | High / Balanced / Low, 30 FPS, sonradan yükleme | Şimdilik hayır | Ayrıntı zaten kendiliğinden düşüyor. Gerçek tablette yavaşsa bakarız |
@@ -62,7 +62,33 @@
 4. **Taşlarla tren süsleme.**
 5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma.
 
+Kod bölme (aşağıda) haritadan sonra, 4. ve 5. adım oyuna bağlanmadan önce yapılır.
+
 1. adımdan sonra çocuk on dakika yardımsız oynasın. Gördüğümüz şey sıralamayı değiştirebilir.
+
+## Kodu bölmek
+
+Burak'ın isteği: işler paralel yürüyebilsin ve kod temiz kalsın. 23 Aralık 2026'da bütün kod dosyaları ölçüldü. Bölme ölçütü uzunluk değil, bir dosyanın birbirinden ayrı kaç iş yaptığı ve kaç işin aynı anda ona dokunduğu.
+
+| Dosya | Durum | Karar |
+| --- | --- | --- |
+| `src/game.js` | 1.035 satır, 15 ayrı iş. En büyüğü soru döngüsü (312 satır). `finish` 98, `submit` 63 satır | Böl: kayıt, ses, soru çizimi, giriş sayfası, soru döngüsü, sonuçlar, maden girişi ve vitrin, büyükler sayfası, pencereler. Önce hepsinin kullandığı `run` ve `save` için küçük bir ortak yer |
+| `src/styles.css` | 361 uzun satır, her ekranın kuralı burada, telefon kuralları sonda | Böl: temel, giriş, harita, soru, maden ve sonuçlar. Telefon kuralı ait olduğu ekranın yanında durur |
+| `tests/browser/game.test.js` | 270 satır, her yeni iş buraya ekliyor | Böl: ortak yardımcılar, günün treni, maden, açıklamalar, ekrana sığma |
+| `src/scene3d/index.js` | `create` tek başına 259 satır: kamera, istasyon, engeller, kömür, maden | Böl, 4. adım trene dokunmadan önce |
+| `src/scene.js` (düz sahne) | `create` 211 satır, aynı karışım | Aynı biçimde böl |
+| `src/scene3d-bundle.js` | Üretilen dosya, iki dal 3D'ye dokununca hep çakışır | Bölünmez. Çakışınca `npm run build` ile yeniden üretilir |
+| `src/questions.js` | 524 satır, tek iş: soru üretmek | Şimdilik kalsın. 5. ve 6. sınıf açıklamaları gelince konulara göre ayrılabilir |
+| `explain`, `memory`, `gems`, `coal`, `story`, `voice`, öteki `scene3d` dosyaları | Her birinin tek işi var | Bölme |
+
+Uzun satırlar da paralel çalışmayı zorlaştırıyor: `game.js` içinde 112, `styles.css` içinde 109 satır 160 karakterden uzun. İki iş aynı satıra dokununca çakışır. Bölerken satırlar da kısalır. Bunun için otomatik biçimlendirici (Prettier) öneridir, yalnızca geliştirmede kullanılır.
+
+Kurallar:
+
+- Harita birleşince, başka kimse `game.js`'e dokunmazken yapılır. Yalnızca taşıma: çocuğun gördüğü hiçbir şey değişmez, testlerin hepsi aynı kalır.
+- Her PR bir dosyayı böler: önce `game.js`, sonra stiller ve testler, sonra sahneler.
+- Oyun çift tıklamayla açılmaya devam eder: düz `script` dosyaları, modül yok.
+- O zamana kadar yeni işler kendi dosyasında başlar, oyuna sonra bağlanır.
 
 ## Dayanaklar
 
