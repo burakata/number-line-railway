@@ -288,7 +288,7 @@ function create(canvas, TRAINS) {
 
 /* Still pictures for the engine shed and the gem cabinet, all drawn by one spare renderer. */
 let studio;
-function snap(canvas, model, aim) {
+function openStudio() {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -296,14 +296,22 @@ function snap(canvas, model, aim) {
     const key = new THREE.DirectionalLight('#fff3df', 2.6); key.position.set(6, 12, 14); scene.add(key);
     studio = { renderer, scene, camera: new THREE.PerspectiveCamera(14, 3, 1, 200) };
   }
-  const { renderer, scene, camera } = studio, dpr = Math.min(2, devicePixelRatio || 1);
+  return studio;
+}
+// The first picture can take a second to get ready. This does most of that ahead of time, without holding the page up as long.
+function warm(t) {
+  const { renderer, scene, camera } = openStudio(), model = buildTrain(styled(t), 1);
+  return renderer.compileAsync(model, camera, scene).then(() => model.userData.dispose());
+}
+function snap(canvas, model, aim) {
+  const { renderer, scene, camera } = openStudio(), dpr = Math.min(2, devicePixelRatio || 1);
   const w = Math.round(Math.max(40, canvas.clientWidth) * dpr), h = Math.round(Math.max(40, canvas.clientHeight) * dpr);
   renderer.setSize(w, h, false); scene.add(model); camera.aspect = w / h; aim(camera); camera.updateProjectionMatrix();
   renderer.render(scene, camera); scene.remove(model);
   canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
 }
-function portrait(canvas, t) {
-  const model = buildTrain(styled(t), 2), lit = glass.emissiveIntensity; glass.emissiveIntensity = 0;
+function portrait(canvas, t, cars = 2) {
+  const model = buildTrain(styled(t), cars), lit = glass.emissiveIntensity; glass.emissiveIntensity = 0;
   snap(canvas, model, (camera) => {
     const tall = Math.max(6.4, 20 / camera.aspect), cx = 2.6 - (tall * camera.aspect) / 2;
     camera.fov = (2 * Math.atan(tall / 2 / 60) * 180) / Math.PI; camera.position.set(cx + 16, 9, 57); camera.lookAt(cx, 1.7, 0);
@@ -315,4 +323,4 @@ function gem(canvas, { id }, bright) {
   snap(canvas, model, (camera) => { camera.fov = (2 * Math.atan(1.22 / 30 / Math.min(1, camera.aspect)) * 180) / Math.PI; camera.position.set(0, 0, 30); camera.lookAt(0, -0.03, 0); });
 }
 
-window.Scene3D = { create, portrait, gem };
+window.Scene3D = { create, portrait, warm, gem };
