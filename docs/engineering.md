@@ -37,6 +37,7 @@ Classify by consequences. A one-line permission edit can be high risk. Use one r
 
 ## Implementation
 
+- Measures for code, not hard rules: the simplest design that solves the problem; one place for a rule that is truly shared; nothing for a need that is only imagined; one job for each file and function, with the rules of the game apart from the page and the storage; small parts put together, no class hierarchies. When two of them pull apart, choose what is easier to read and change. A little repetition is better than a wrong shared part.
 - Reproduce failures before fixing. Test behaviour at the narrowest useful boundary. Keep critical end-to-end journeys covered.
 - Use server-side authorisation where applicable. Scope data by user and workspace. Validate untrusted inputs and external outputs. Protect against duplicate submission and stale overwrites.
 - Separate development fixtures from real accounts. Keep configuration values out of version control. Add stack-specific ignores before creating secrets or generated files.
