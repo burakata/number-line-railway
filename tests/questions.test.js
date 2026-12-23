@@ -46,6 +46,7 @@ test('every question can be answered on the keypad', () => {
       return;
     }
     assert.equal(q.text.split('□').length, 2, q.text);
+    if (q.time) return assert.ok(Q.isRight(q, q.answer), q.text); // written as 3:45, see the clock test
     assert.ok(Number.isFinite(q.answer), q.text);
     assert.ok(Q.fmt(q.answer).length <= 7, `${q.text} ${q.answer}`);
     if (q.answer < 0) assert.ok(s.year >= 3, q.text);
@@ -194,4 +195,55 @@ test('course: only chosen topics, each with its own stage, and says when one is 
   assert.equal(c.stage(17), 0);
   c.answer(12, false, 1, 5); c.answer(12, false, 1, 5);
   assert.equal(c.stage(12), 1);
+});
+
+// The first question with these words that a topic's own generator makes.
+function made(id, stage, text) {
+  const s = Q.STATIONS.find((x) => x.id === id), r = seeded(3);
+  for (let i = 0; i < 20000; i++) { const q = Q.make(s, stage, r); if (q.text === text) return q; }
+  assert.fail('never asked: ' + text);
+}
+
+test('tips: each question gets one that fits it', () => {
+  const want = [
+    ['t2510', 2, '10 ÷ 5 = □', /^Count in 5s/], ['t2510', 1, '5 × 7 = □', /^10 × 7 is 70\. Halve it/], ['t2510', 0, '2 × 9 = □', /^Double 9/],
+    ['frac3', 0, '{1/3} of 24 = □', /^Split 24 into 3 equal parts/], ['frac3', 1, '{3/11} + {4/11} = {□/11}', /add the top numbers: 3 \+ 4/], ['frac3', 2, '{2/3} of 12 = □', /^Find \{1\/3\} of 12 first/],
+    ['t348', 0, '3 × 7 = □', /^Double 7, then add one more 7/], ['t348', 1, '8 × 7 = □', /^4 × 7 is 28\. Double it/], ['d348', 0, '24 ÷ 3 = □', /3/], ['d348', 2, '40 ÷ □ = 5', /5 × 5 is 25\. Keep adding 5/],
+    ['bonds100', 2, '150 + □ = 1,000', /200 first/], ['three', 1, '515 − 90 = □', /Take away 100, then put 10 back/], ['halves', 2, '{1/3} of 6 = □', /3 equal parts/],
+    ['t679', 1, '6 × 7 = □', /^5 × 7 is 35\. Add one more 7/], ['t679', 1, '9 × 7 = □', /^10 × 7 is 70\. Take one 7 away/], ['pct5', 1, '0.55 = □%', /hundredths/], ['primes', 2, 'Which is a factor of 45?', /45/],
+  ];
+  for (const [id, stage, text, tip] of want) assert.match(made(id, stage, text).tip, tip, text);
+});
+
+test('tips: always there, short, true, and never the answer itself', () => {
+  let sums = 0;
+  each((q, s) => {
+    assert.ok(q.tip && q.tip.length <= 100 && !/undefined|NaN/.test(q.tip), `${q.text}: ${q.tip}`);
+    for (const [, a, sign, b, c] of q.tip.matchAll(/(−?[\d,.]*\d) ([×+]) ([\d,.]*\d) (?:is|makes) ([\d,.]*\d)/g)) {
+      sums++;
+      assert.ok(Math.abs(value(`${a} ${sign} ${b}`) - value(c)) < 1e-9, q.tip);
+      assert.notEqual(value(c), q.answer, `${q.text}: ${q.tip}`);
+    }
+  });
+  assert.ok(sums > 3000, 'only checked ' + sums);
+});
+
+test('keys: every answer can be typed with the keys its topic shows', () => {
+  each((q, s) => {
+    if (q.choices) return;
+    const extra = Q.fmt(q.answer).replace(/[\d,]/g, '');
+    for (const c of extra) assert.equal(s.keys, c, `${s.id}: ${q.text} ${q.answer}`);
+  });
+  assert.deepEqual(Q.STATIONS.filter((s) => s.keys).map((s) => s.id), ['time', 'below0', 'tenths', 'x10', 'dec5', 'neg6', 'equiv']);
+});
+
+test('clock: the time is written, with or without the colon', () => {
+  const q = { answer: '3:05', time: true };
+  for (const given of ['3:05', '03:05', '305']) assert.ok(Q.isRight(q, given), given);
+  for (const given of ['3:50', '5:03', '3:5', '3', '', '1:15']) assert.equal(Q.isRight(q, given), false, given);
+  assert.ok(Q.isRight({ answer: '12:30', time: true }, '1230'));
+  for (const half of ['3', '3:', '3:5', '12']) assert.equal(Q.unfinished(q, half), true, half);
+  for (const whole of ['3:05', '305', '1230', '12:30']) assert.equal(Q.unfinished(q, whole), false, whole);
+  assert.equal(Q.unfinished({ answer: 3 }, '3'), false);
+  each((c, s) => { if (s.id === 'time') { assert.ok(!c.choices && c.time); assert.match(c.answer, /^\d{1,2}:\d\d$/); assert.equal(Q.options(c).length, 4); } });
 });

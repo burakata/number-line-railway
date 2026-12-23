@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { YEARS, STATIONS, STAGES, isRight, fmt, createLadder, createDealer, createCourse, options, tablesCheck, make } = Questions;
+  const { YEARS, STATIONS, STAGES, isRight, unfinished, fmt, createLadder, createDealer, createCourse, options, tablesCheck, make } = Questions;
   const $ = (id) => document.getElementById(id);
   const main = $('main'), body = document.body, hud = document.querySelector('.hud');
   const { LINES, STOPS } = Story;
@@ -139,16 +139,16 @@
   /* ---------- Today's train ---------- */
   const today = () => Memory.dayOf();
   const dailyAt = () => (save.daily.day === today() ? save.daily.at : 0); // questions already answered today
-  const dailyDone = () => dailyAt() >= Memory.LENGTH;
+  const dailyDone = () => dailyAt() >= Memory.LENGTH && !save.daily.train; // train: the run itself, kept until it has arrived
   const cargo = () => Story.LOADS[today() % Story.LOADS.length];
   const calm = (m) => m === 'practice' || m === 'daily' || m === 'mine'; // no clock: a mistake waits for Next, with a tip
   const upper = (s) => s[0].toUpperCase() + s.slice(1);
 
   function dailyButton() {
-    const at = dailyAt(), place = STOPS[Math.floor(hereOf(save.year) / STAGES)].place, back = Memory.due(save.know, today(), save.year).length;
+    const at = dailyAt(), place = at && save.daily.place || STOPS[Math.floor(hereOf(save.year) / STAGES)].place, back = Memory.due(save.know, today(), save.year).length;
     const trainIcon = icon('<path d="M6 34V20h12v-8h10v8h8a6 6 0 0 1 6 6v8z"/><circle cx="14" cy="38" r="5"/><circle cx="34" cy="38" r="5"/>');
     if (dailyDone()) return `<div class="first arrived">${trainIcon}<span><strong>Today's train is in</strong>${upper(cargo())} got there safely. The next train leaves tomorrow.</span></div>`;
-    return `<button type="button" data-mode="daily" class="first">${trainIcon}<span><strong>Today's train</strong>${at ? `Waiting at question ${at + 1} of ${Memory.LENGTH}. Carry on?` : `Take ${cargo()} to ${place}. ${Memory.LENGTH} questions, no clock.${back ? ` ${back === 1 ? 'One old mistake is' : back + ' old mistakes are'} ready for another go.` : ''}`}</span></button>`;
+    return `<button type="button" data-mode="daily" class="first">${trainIcon}<span><strong>Today's train</strong>${at >= Memory.LENGTH ? 'Every question is done. Bring it in!' : at ? `Waiting at question ${at + 1} of ${Memory.LENGTH}. Carry on?` : `Take ${cargo()} to ${place}. ${Memory.LENGTH} questions, no clock.${back ? ` ${back === 1 ? 'One old mistake is' : back + ' old mistakes are'} ready for another go.` : ''}`}</span></button>`;
   }
 
   /* ---------- Ways to play ---------- */
@@ -212,7 +212,7 @@
         <section class="feature"><img src="src/img/clear.jpg" width="1200" height="640" alt="A green steam train facing a heap of rocks on the track">
           <div><h2>${MODES.clear.name}</h2><p>Something is always on the track: rocks, logs, snow, a few stubborn goats. Choose the right answer and a blast of steam clears the way. A wrong or late answer puts out one of your three lamps.</p><p>Clear 20 blocks to finish the run.</p></div></section>
         <section class="feature turn"><img src="src/img/mine.jpg" width="1200" height="640" loading="lazy" alt="A lantern-lit cave where a red stone rises out of a rock that has just split open">
-          <div><h2>${MODES.mine.name}</h2><p>Three rocks wait in the wall. A bigger one has a harder question and a rarer stone inside. Quick answers bring out shining ones.</p><p>There are 12 to find. Each has its own place in your cabinet, where you can turn it round and look inside.</p></div></section>
+          <div><h2>${MODES.mine.name}</h2><p>Three rocks wait in the wall. A bigger one has a harder question and a rarer stone inside. Three right in a row bring out a shining one, and so does putting an old mistake right.</p><p>There are 12 to find. Each has its own place in your cabinet, where you can turn it round and look inside.</p></div></section>
         <section class="ways"><h2>Five more ways to play</h2><ul>${Object.entries(MODES).slice(2).map(([, m]) => `<li>${m.icon}<div><b>${m.name}</b>${m.about}</div></li>`).join('')}</ul>
         <p class="after"><b>Then a short game.</b> Get 5 or more right in any of them and you earn a ride on Wren's hand truck. Jump the logs and pick up coal for extra miles.</p></section>
         <section class="learn"><h2>What each year practises</h2><p>Topics follow the National Curriculum in England.</p>
@@ -364,6 +364,14 @@
   const mining = (m) => m === 'mine' || m === 'dig';
   const LAMP = '<svg viewBox="0 0 28 40" aria-hidden="true"><path d="M9 7a5 5 0 0 1 10 0" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 9h16l2 6H4zM5 33h18v5H5z" fill="currentColor"/><rect class="glow" x="6" y="15" width="16" height="18" rx="3"/></svg>';
 
+  // Everything Today's train needs to go on after leaving, reloading or closing the page.
+  function keepDaily(answered) {
+    const r = run, { rung, up, miss } = r.ladder;
+    save.daily = { day: r.day, year: r.year, at: r.asked - !answered, right: r.right, miles: r.miles, opened: r.opened, place: r.place, here: hereOf(r.year), ladder: { rung, up, miss },
+      misses: r.misses.map(({ full, key, station }) => ({ full, key, station })), train: r.daily.state(answered) };
+    store();
+  }
+
   // topics: station numbers to mix, or none to climb the whole line.
   function start(mode, topics = picked()) {
     if (mode === 'daily') { if (dailyDone()) return home(); topics = []; }
@@ -384,10 +392,11 @@
       run.found = [];
     }
     if (mode === 'daily') {
-      run.daily = Memory.createDaily(save.know, { day: today(), year: y, ladder: run.ladder, from: dailyAt() });
-      run.asked = dailyAt(); run.day = today(); run.place = STOPS[Math.floor(hereOf(y) / STAGES)].place; run.load = cargo();
-      if (run.asked) run.right = save.daily.right;
-      run.before = run.asked - run.right; // missed before a break
+      const d = save.daily.day === today() ? save.daily : {}, same = d.train && d.year === y;
+      if (same && d.here === hereOf(y)) Object.assign(run.ladder, d.ladder); // unless another game has moved the child on since
+      run.daily = Memory.createDaily(save.know, { day: today(), year: y, ladder: run.ladder, from: dailyAt(), saved: same ? d.train : null });
+      run.day = today(); run.place = d.place || STOPS[Math.floor(hereOf(y) / STAGES)].place; run.load = cargo();
+      run.asked = dailyAt(); run.right = d.right || 0; run.misses = d.misses || []; run.miles = d.miles || 0; run.opened = d.opened || [];
     }
     body.dataset.year = y;
     scene.setPlace(y); scene.setPower(openOn(y) / 6);
@@ -426,10 +435,15 @@
   function pad() {
     const el = $('pad'), c = run.q ? run.q.options || run.q.choices : run.mode === 'clear' ? ['', '', '', ''] : null;
     if (c) { el.innerHTML = `<div class="pad choices" data-n="${c.length}">${c.map((x, i) => `<button type="button" data-choice="${i}">${run.mode === 'clear' ? `<kbd aria-hidden="true">${i + 1}</kbd>` : ''}${rich(x)}</button>`).join('')}</div>`; return; }
-    if (el.querySelector('.rub')) return;
-    el.innerHTML = `<div class="pad">${['7', '8', '9'].map(key).join('')}<button type="button" class="rub" data-key="Backspace">Delete</button>${['4', '5', '6', '−', '1', '2', '3', '.', '0'].map(key).join('')}<button type="button" class="enter" data-key="Enter" style="grid-column:span 3">Go</button></div>`;
-    function key(k) { return `<button type="button" data-key="${k}"${k === '−' ? ' aria-label="minus"' : k === '.' ? ' aria-label="decimal point"' : ''}>${k}</button>`; }
+    // The digits, 0 and Go never move. The fourth column holds Delete and, for topics that need one, a minus, a point or a colon.
+    // It goes by topic and not by question: a minus that came and went would give the answer away.
+    const extra = keysNow();
+    if (el.querySelector('.rub') && el.dataset.extra === extra) return;
+    el.dataset.extra = extra;
+    el.innerHTML = `<div class="pad">${['7', '8', '9'].map(key).join('')}<button type="button" class="rub" data-key="Backspace" style="grid-area:1/4/${extra ? 3 : 4}/5">Delete</button>${extra ? key(extra, 'style="grid-area:3/4/4/5"') : ''}${['4', '5', '6', '1', '2', '3', '0'].map((k) => key(k)).join('')}<button type="button" class="enter" data-key="Enter" style="grid-column:span 3">Go</button></div>`;
+    function key(k, more) { const say = { '−': 'minus', '.': 'decimal point', ':': 'colon' }[k]; return `<button type="button" data-key="${k}"${say ? ` aria-label="${say}"` : ''} ${typeof more === 'string' ? more : ''}>${k}</button>`; }
   }
+  const keysNow = () => (run.q && STATIONS[run.q.station] && STATIONS[run.q.station].keys) || '';
 
   // In the mine the child chooses: a bigger rock is a harder question with a rarer stone.
   function choosing() {
@@ -438,7 +452,7 @@
     scene.rocks(run.mine.slots); scene.choose(-1);
     main.querySelector('.play').classList.add('picking'); $('ask').innerHTML = '';
     $('where').innerHTML = '<span>Which rock?</span>';
-    $('pad').innerHTML = `<div class="rocks">${run.mine.slots.map((s, i) => `<button type="button" data-rock="${i}" style="--gem:${s.gem.colour}"><kbd aria-hidden="true">${i + 1}</kbd><span class="sr">${Gems.SIZES[i]} rock: </span><b class="${s.q.text.length > 17 ? 'long' : s.q.text.length > 11 ? 'mid' : ''}">${rich(s.q.text.replace(/ = □$/, ''), '<i class="gap"></i>')}</b><span class="inside"><i class="dot"></i>${s.gem.name}${save.gems[s.gem.id] ? '' : ' <em>New</em>'}</span></button>`).join('')}</div>`;
+    $('pad').innerHTML = `<div class="rocks">${run.mine.slots.map((s, i) => `<button type="button" data-rock="${i}" style="--gem:${s.gem.colour}"><kbd aria-hidden="true">${i + 1}</kbd><span class="sr">${Gems.SIZES[i]} rock: </span>${s.q.visual ? picture(s.q.visual) : `<b class="${s.q.text.length > 17 ? 'long' : s.q.text.length > 11 ? 'mid' : ''}">${rich(s.q.text.replace(/ = □$/, ''), '<i class="gap"></i>')}</b>`}<span class="inside"><i class="dot"></i>${s.gem.name}${save.gems[s.gem.id] ? '' : ' <em>New</em>'}</span></button>`).join('')}</div>`;
     $('live').textContent = `${run.card ? showCard(run.card) : ''}Which rock? Press 1, 2 or 3.`;
     updateHud();
   }
@@ -484,9 +498,10 @@
       scene.block();
     }
     run.asked++;
+    if (run.daily) keepDaily(false);
     run.typed = ''; run.since = 0; run.phase = 'ask';
     if (m === 'check') run.left = 6;
-    pad(); ask('', run.q.showTip ? `<span class="tip">${rich(STATIONS[run.q.station].tip)}</span>` : '');
+    pad(); ask('', run.q.showTip ? `<span class="tip">${rich(run.q.tip)}</span>` : '');
     if (run.course || run.daily) where();
     const q = run.q;
     $('live').textContent = (q.visual ? main.querySelector('.visual svg').getAttribute('aria-label') + '. ' : '') + spoken(q.text);
@@ -507,9 +522,9 @@
     if (run.phase !== 'ask' || run.q.choices || run.q.options) return;
     if (k === 'Enter') return submit(run.typed);
     if (k === 'Backspace') run.typed = run.typed.slice(0, -1);
-    else if (k === '-' || k === '−') run.typed = run.typed.startsWith('-') ? run.typed.slice(1) : '-' + run.typed;
-    else if (k === '.') { if (!run.typed.includes('.')) run.typed += '.'; }
-    else if (run.typed.length < 7) run.typed += k;
+    else if (k === '-' || k === '−') { if (keysNow() === '−') run.typed = run.typed.startsWith('-') ? run.typed.slice(1) : '-' + run.typed; }
+    else if (k === '.' || k === ':') { if (keysNow() === k && !run.typed.includes(k)) run.typed += k; }
+    else if (run.typed.length < (run.q.time ? 5 : 7)) run.typed += k;
     const slot = main.querySelector('.slot');
     if (slot) slot.textContent = run.typed.replace('-', '−');
   }
@@ -517,10 +532,12 @@
   function submit(given, timedOut) {
     if (!run || run.phase !== 'ask' || run.paused) return;
     if (!timedOut && !run.q.choices && !/\d/.test(given)) return;
+    if (!timedOut && unfinished(run.q, given)) { const say = 'Write the minutes too, with two digits.'; main.querySelector('.note').innerHTML = `<span class="tip">${say}</span>`; $('live').textContent = say; return; }
     const q = run.q, ok = isRight(q, given), secs = run.since;
     run.typed = given;
-    Memory.record(save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options });
-    if (run.daily) save.daily = { day: run.day, at: run.asked, right: run.right + ok };
+    const old = run.mine && save.know.facts[Memory.keyOf(q)], putRight = !!run.mine && ok && (!!q.repeat || !!old && old.due <= today()); // missed before, right now
+    // In the mine the question can be read before a rock is chosen, so the time says nothing.
+    Memory.record(save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options && !run.mine });
     store();
 
     if (run.mode === 'check') { // no marking until the end, as in the real check
@@ -538,20 +555,20 @@
     const finished = course && course.answer(q.station, ok, secs, pace);
     if (ok) {
       run.right++; run.streak++; run.times.push(secs);
-      if (!calm(run.mode)) save.pace = save.pace * 0.9 + Math.min(15, secs) * 0.1;
+      if (!calm(run.mode) && !run.mine) save.pace = save.pace * 0.9 + Math.min(15, secs) * 0.1;
       setSpeed(Math.max(30, run.mph) + (quick ? 14 : 7));
       run.miles += Math.round(run.mph / (calm(run.mode) ? 20 : 8));
       if (run.mode === 'last') run.left = Math.min(30, run.left + Math.max(1.2, 3.4 - run.right * 0.06));
       if (run.mode === 'clear') { sounds.blast(run.streak); scene.blast(run.asked < BLOCKS); } else if (!run.mine) sounds.right(run.streak);
       run.phase = 'right'; run.t = 0;
       if (run.mine) {
-        const g = run.mine.took(run.slot, quick), had = save.gems[g.id] || { n: 0, bright: false };
+        const g = run.mine.took(run.slot, Gems.shines(run.streak, putRight)), had = save.gems[g.id] || { n: 0, bright: false };
         save.gems[g.id] = { n: had.n + 1, bright: had.bright || g.bright }; store();
         run.found.push(g); run.card = g; run.miles += g.miles - Math.round(run.mph / (calm(run.mode) ? 20 : 8)); // a stone is worth its own miles, whatever the speed
         scene.strike(g.bright); sounds.clank(); setTimeout(() => sounds.gem(run ? run.slot : 0, g.bright), 130);
         const name = Gems.byId(g.id).name;
-        ask('is-right', `<span class="found">${g.isNew ? `New stone: ${name}!` : g.bright ? `A shining ${name.toLowerCase()}!` : name}</span>`);
-        $('live').textContent = `Right. ${name}.`;
+        ask('is-right', `<span class="found">${putRight ? 'You put it right! ' : ''}${g.isNew ? `New stone: ${name}!` : g.bright ? `A shining ${name.toLowerCase()}!` : name}</span>`);
+        $('live').textContent = `${putRight ? 'You put it right!' : 'Right.'} ${g.bright ? 'A shining ' : ''}${name}.`;
       } else ask('is-right');
     } else {
       run.streak = 0; run.misses.push(q); run.mine ? run.mine.missed(run.slot) : (run.daily || course || run.dealer).missed(q);
@@ -559,7 +576,7 @@
       if (run.mode === 'clear') { run.lamps--; sounds.lamp(); }
       if (run.mode === 'last') run.left -= 3;
       run.phase = 'wrong'; run.t = 0;
-      const tip = calm(run.mode) ? `<span class="tip">${rich(STATIONS[q.station].tip)}</span><div class="row" style="justify-content:center"><button type="button" class="go" data-key="Enter">${run.mine ? 'Choose a rock' : 'Next question'}</button></div>` : '';
+      const tip = calm(run.mode) ? `<span class="tip">${rich(q.tip)}</span><div class="row" style="justify-content:center"><button type="button" class="go" data-key="Enter">${run.mine ? 'Choose a rock' : 'Next question'}</button></div>` : '';
       ask('is-wrong', rich(q.full) + (run.mine && !tip ? '<span class="tip">The stone is still in the rock.</span>' : '') + tip);
       $('live').textContent = (timedOut ? 'Too late. ' : 'Not quite. ') + q.full.replace(/[{}]/g, '');
     }
@@ -570,6 +587,7 @@
     if (moved) arrive(moved);
     if (finished && !isOpen(q.station)) { sounds.station(); if (run.mode !== 'clear') scene.passStation(STOPS[q.station].place, true); unlock(q.station); }
     if (run.mode !== 'practice' && run.ladder.finished) unlock(STATIONS.length - 1);
+    if (run.daily) keepDaily(true);
     updateHud();
     if (run.mode === 'race' && run.right >= RACE_TO) finish();
   }
@@ -721,7 +739,7 @@
     const g = Gems.byId(shown), have = save.gems[shown], known = Gems.known(have.n), next = Gems.next(have.n); told = i;
     $('stoneFact').textContent = g.facts[i];
     $('factButton').hidden = known < 2; $('factButton').textContent = 'Another fact';
-    $('factHint').textContent = next ? `Find ${next} more to open a new one.` : have.bright ? '' : 'Answer quickly to find a shining one.';
+    $('factHint').textContent = next ? `Find ${next} more to open a new one.` : have.bright ? '' : 'Get three right in a row to find a shining one.';
   }
   { // turning the stone by hand
     const el = $('scene').parentElement; let from = null;
@@ -739,10 +757,10 @@
     if (r.rivals) { r.place = 1 + r.rivals.filter((v) => v.at >= RACE_TO).length; r.miles += [60, 30, 15, 0][r.place - 1]; }
     const won = m === 'clear' && r.lamps > 0;
     if (m === 'clear') r.miles = r.right * 6 + (won ? r.lamps * 20 : 0);
-    if (m === 'daily') r.miles += 100;
+    if (m === 'daily') { r.miles += 100; save.daily = { day: r.day, at: r.asked, right: r.right }; }
     if (r.mine) r.miles = r.found.reduce((n, g) => n + g.miles, 0);
     save.miles += r.miles;
-    const answered = r.right + r.misses.length + (r.before || 0);
+    const answered = m === 'daily' ? r.asked : r.right + r.misses.length;
     const bestKey = m === 'check' ? checkKey(y) : m + y;
     let record = false;
     const beat = (v) => { record = v > 0 && v > (save.best[bestKey] || 0); if (record) save.best[bestKey] = v; };
@@ -782,7 +800,7 @@
       : m === 'practice' ? (r.right >= 8 ? 'You know this. Now try it against the clock.' : rich(STATIONS[(r.misses[0] || r.q).station].tip))
       : r.opened.length ? `You opened ${r.opened.length === 1 ? STOPS[r.opened[0]].place : r.opened.length + ' stations'}.` : 'Two quick right answers in a row move you up a stage.';
     const facts = [['Right answers', `${r.right} of ${answered}`]];
-    if (r.mine && r.right) facts.push(['Found shining', `${shining}, from quick answers`]);
+    if (r.mine && r.right) facts.push(['Found shining', shining || 'None yet. Get three right in a row.']);
     if (avg && m !== 'daily' && !r.mine) facts.push(['Time for each right answer', `${avg.toFixed(1)} seconds`]);
     if (m === 'clear') facts.push(['Lamps still lit', `${r.lamps} of 3`]);
     if (m !== 'check' && !calm(m) && m !== 'clear' && !r.mine) facts.push(['Top speed', `${Math.round(r.top)} mph`]);
@@ -813,7 +831,7 @@
       <div class="review">
         ${r.mine && r.found.length ? `<h3>From the mine</h3><div class="bag">${r.found.map((g) => `<button type="button" data-found="${g.id}" aria-label="${Gems.byId(g.id).name}"><canvas ${g.bright ? 'class="shining"' : ''}></canvas></button>`).join('')}</div><div class="know" id="know" aria-live="polite"></div>` : ''}
         ${newTrain ? `<div class="unlock"><h3>New train: ${newTrain.name}</h3><p>${newTrain.about} It is waiting in the engine shed.</p><canvas id="prize"></canvas></div>` : ''}
-        ${review.length ? `<h3>Look at these again</h3><ul>${review.map((x) => `<li>${rich(x.full)}</li>`).join('')}</ul>` : answered ? '<h3>No mistakes</h3><p>Every answer was right.</p>' : `<h3>No answers this time</h3><p>${m === 'clear' ? 'Tap an answer, or press 1 to 4.' : 'Type your answer, then press Go or the Enter key.'}</p>`}
+        ${review.length ? `<h3>Look at these again</h3><ul>${review.map((x) => `<li>${rich(x.full)}</li>`).join('')}</ul>` : answered && r.right < answered ? '' : answered ? '<h3>No mistakes</h3><p>Every answer was right.</p>' : `<h3>No answers this time</h3><p>${m === 'clear' ? 'Tap an answer, or press 1 to 4.' : 'Type your answer, then press Go or the Enter key.'}</p>`}
       </div></section>`);
     if (newTrain) portrait($('prize'), newTrain);
     const stones = [...main.querySelectorAll('[data-found]')];
@@ -845,10 +863,10 @@
         ${p.home.length ? `<h3>Ask these away from the screen</h3><ul class="asks">${p.home.map((h) => `<li>${h.text}<b>${fmt(h.answer)}</b></li>`).join('')}</ul>` : ''}
         <h3>Last two weeks</h3><p>${asked} ${asked === 1 ? 'question' : 'questions'} on ${played.length} ${played.length === 1 ? 'day' : 'days'}. ${p.tomorrow ? `${p.tomorrow} due to come back tomorrow.` : ''}</p>
         <ol class="days">${p.days.map((d) => `<li aria-label="${date(d.day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.asked ? `${d.right} of ${d.asked} right` : 'did not play'}" title="${d.asked ? `${d.right} of ${d.asked} right` : 'Did not play'}"><i style="height:${Math.round((d.asked / most) * 100)}%"><u style="height:${d.asked ? Math.round((d.right / d.asked) * 100) : 0}%"></u></i><span>${date(d.day, { weekday: 'narrow' })}</span></li>`).join('')}</ol>
-        <p class="fine">Tall bars mean more questions. The dark part is right answers.</p>
+        <p class="fine">Tall bars mean more questions. The dark part is right first time.</p>
         <h3>Topics</h3><ul class="states">${p.topics.map((v) => `<li><span>${v.station.name}${v.station.year === y ? '' : ` <small>Year ${v.station.year + 1}</small>`}</span><b class="s-${v.state}">${WORDS[v.state]}</b></li>`).join('')}</ul></div>
       <div><h3>Times tables</h3><table class="grid"><thead><tr><td>×</td>${nums.map((n) => `<th scope="col">${n}</th>`).join('')}</tr></thead><tbody>${nums.map((a) => `<tr><th scope="row">${a}</th>${nums.map((b) => { const c = p.cell(a, b); return `<td class="s-${c}" title="${a} × ${b}: ${WORDS[c]}"><span aria-hidden="true">${mark[c]}</span><span class="sr">${WORDS[c]}</span></td>`; }).join('')}</tr>`).join('')}</tbody></table>
-        <ul class="key">${['quick', 'slow', 'tricky', 'new'].map((c) => `<li><i class="s-${c}">${mark[c]}</i>${{ quick: 'Quick and right, twice running', slow: 'Right, but not yet quick twice running', tricky: 'Missed, and coming back', new: 'Not met yet' }[c]}</li>`).join('')}</ul>
+        <ul class="key">${['quick', 'slow', 'tricky', 'new'].map((c) => `<li><i class="s-${c}">${mark[c]}</i>${{ quick: 'Quick and right on two different days', slow: 'Right, but not yet quick on two different days', tricky: 'Missed, and coming back', new: 'Not met yet' }[c]}</li>`).join('')}</ul>
         <p class="fine">A missed question comes back the next day, then after 2, 4, 8 and 16 days while it stays right. This page is kept in this browser only.</p></div>` : ''}
       <div class="row wide"><button type="button" class="go" data-act="home">Back to the game</button></div></section>`);
     scene.setPlace(y); scene.setSpeed(0);
@@ -947,8 +965,8 @@
       if (i >= 0) { e.preventDefault(); submit(c[i]); }
       return;
     }
-    const k = e.key === ',' ? '.' : e.key;
-    if (!/^(\d|Enter|Backspace|-|\.)$/.test(k)) return;
+    const k = run.q && run.q.time && /^[:;.,]$/.test(e.key) ? ':' : e.key === ',' ? '.' : e.key;
+    if (!/^(\d|Enter|Backspace|-|\.|:)$/.test(k)) return;
     if (onButton && k === 'Enter' && onButton.dataset.key !== 'Enter') return; // let a focused key be pressed
     e.preventDefault();
     if (e.repeat && k !== 'Backspace') return;

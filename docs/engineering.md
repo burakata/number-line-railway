@@ -8,7 +8,8 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Build the 3D scene | `npm run build` after editing `src/scene3d/` | Writes `src/scene3d-bundle.js`. Do not edit that file by hand |
 | Record the story voices | After changing words in `src/story.js`: see the top of `scripts/record-voices.mjs` | New files in `src/voices`; delete the old one. `npm test` fails until they match |
 | Run locally | Open `index.html`, or `npm start` | Game at http://localhost:4180 |
-| Unit tests | `npm test` | 39 pass. Every topic and stage is sampled and equations are recalculated independently |
+| Unit tests | `npm test` | 51 pass. Every topic and stage is sampled and equations are recalculated independently |
+| Browser tests | `npm run test:browser` | 19 pass in about 50 seconds. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
 | Type checks and lint | None set up | |
 | End-to-end check | Manual or scripted play. Add `?debug` to expose `window.__run()` and `window.__coal()`, `?flat` for the 2D scene | `__scene.setDetail(0..3)` forces a detail level, `__scene.detail` reports it. Look at levels 0 to 3 after changing shaders |
 | Gem mine | Rules in `src/gems.js`, stones in `src/scene3d/gem.js`, cave, rocks and cart in `src/scene3d/mine.js` | Rebuild after changing the last two. `window.__coal()` also returns the cart game |
@@ -16,6 +17,7 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Put online | `npm run site`, then `netlify deploy --no-build --dir site --site 5eba37b7-9052-4194-8806-69fccb5fbb0d` | Only when Burak asks. The tool adds a `netlify.toml` with this computer's folder path, so this makes a private draft only. Then publish the same files with `netlify api createSiteDeploy` (file list with SHA-1, without that file) and delete the draft. Check with `netlify api listSiteFiles` |
 | Front page pictures | Screenshots of the game in `src/img`. Take them again if the scene changes | |
 | Reset progress | Engine shed, Clear all progress | |
+| Tips | Written next to each question in `src/questions.js` | A tip may be shown before the answer, so it must not give it away. `npm test` checks that and that its sums are true |
 
 ## Proportionate review
 

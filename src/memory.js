@@ -5,7 +5,7 @@
    Loaded as a plain script in the browser and with require() in the tests. */
 (function (root) {
   'use strict';
-  const { STATIONS, YEARS, STAGES, TOP, make, fmt } = typeof require === 'function' ? require('./questions.js') : root.Questions;
+  const { STATIONS, YEARS, STAGES, make, fmt, timesTip, divideTip } = typeof require === 'function' ? require('./questions.js') : root.Questions;
 
   const GAPS = [1, 2, 4, 8, 16]; // days to wait in each box
   const KEEP = 60; // days of history
@@ -49,57 +49,72 @@
     const station = home(divide ? (year === 2 ? 'd348' : year === 1 ? 't2510' : 'd12') : { 1: 't2510', 2: 't348', 3: [a, b].some((n) => [6, 7, 9].includes(n)) ? 't679' : 't1112' }[year]);
     const [m, n] = r() < 0.5 ? [a, b] : [b, a];
     const text = divide ? `${fmt(a * b)} ÷ ${a} = □` : `${m} × ${n} = □`, answer = divide ? b : a * b;
-    return { text, answer, station: station.n, stage: 1, full: text.replace('□', fmt(answer)), key: station.id + text };
+    return { text, answer, tip: divide ? divideTip(a * b, a) : timesTip(a, b), station: station.n, stage: 1, full: text.replace('□', fmt(answer)), key: station.id + text };
   }
 
-  /* Take note of one answer. sure: false when it was picked from four and could be a guess.
-     Results are kept as digits, oldest first: 2 quick, 1 right but slow, 0 wrong. */
+  /* Take note of one answer. sure: false when the time taken says nothing about the maths: it was
+     picked from four, or it could be read before the clock started (the rocks in the mine).
+     Results are kept as digits, oldest first: 3 right but the speed is unknown, 2 quick, 1 right but slow, 0 wrong. */
   function record(know, { question, ok, secs, pace, day, sure = true }) {
     const D = know.days[day] = know.days[day] || { asked: 0, right: 0 };
-    D.asked++; if (ok) D.right++;
     for (const d of Object.keys(know.days)) if (+d <= day - KEEP) delete know.days[d];
+    if (question.repeat) D.again = (D.again || 0) + 1; else { D.asked++; if (ok) D.right++; }
     if (question.repeat && ok) return; // the answer was on screen a moment ago
-    const mark = !ok ? '0' : sure && secs <= pace ? '2' : '1';
+    const buttons = !!question.choices, mark = !ok ? '0' : !sure || buttons ? '3' : secs <= pace ? '2' : '1';
     if (question.station !== null && question.station !== undefined) {
       const id = STATIONS[question.station].id, T = know.topics[id] = know.topics[id] || { r: '' };
-      T.r = (T.r + mark).slice(-12); T.day = day;
+      T.r = (T.r + mark).slice(-12);
+      if (T.day !== day) T.n = (T.n || (T.day === undefined ? 0 : 1)) + 1; // how many days it was played
+      T.day = day;
     }
     const key = keyOf(question);
     if (!key) return;
     const F = know.facts[key] = know.facts[key] || { r: '' };
+    if (F.good === undefined) F.good = goodSoFar(F.r);
     F.r = (F.r + mark).slice(-6);
+    // Different days with a good answer, with no slip in between: a quick one, or a right one where there are only buttons to tap.
+    if (mark === '0' || mark === '1') { F.good = 0; delete F.on; }
+    else if ((mark === '2' || buttons) && F.on !== day) { F.good++; F.on = day; }
+    if (buttons) F.tap = true;
     if (!ok) { F.box = 0; F.due = day + GAPS[0]; }
     else if (F.due !== undefined && F.due <= day) { // right on the day it came back
-      if (F.box === GAPS.length - 1 && mark === '2') { delete F.box; delete F.due; } // learned
+      if (F.box === GAPS.length - 1 && (mark === '2' || buttons)) { delete F.box; delete F.due; } // learned
       else { F.box = Math.min(F.box + 1, GAPS.length - 1); F.due = day + GAPS[F.box]; }
     }
   }
+  // For saves from before days were counted: two quick answers running were enough.
+  const goodSoFar = (r) => (/22$/.test(r) ? 2 : /2$/.test(r) ? 1 : 0);
 
   // Facts and skills to bring back by this day: longest waiting first, then the shakiest.
   const due = (know, day, year = 5) => Object.keys(know.facts)
     .filter((k) => know.facts[k].due <= day && yearOf(k) <= year)
     .sort((a, b) => know.facts[a].due - know.facts[b].due || know.facts[a].box - know.facts[b].box);
 
-  // new, tricky (missed and not yet right on a later day), quick (twice running) or, in between, slow
+  // new, tricky (missed and not yet right on a later day), quick (good on two different days, three if it is
+  // only ever tapped, because taps can be lucky) or, in between, slow
   function state(F) {
     if (!F || !F.r) return 'new';
     if (F.box === 0) return 'tricky';
-    return /22$/.test(F.r) ? 'quick' : 'slow';
+    return (F.good === undefined ? goodSoFar(F.r) : F.good) >= (F.tap ? 3 : 2) ? 'quick' : 'slow';
   }
 
-  function topicState(T, pace) {
+  function topicState(T) {
     if (!T || !T.r) return 'new';
     if (T.r.length < 5) return 'started';
-    const right = T.r.replace(/0/g, '').length / T.r.length, quick = T.r.replace(/[01]/g, '').length / T.r.length;
-    return right < 0.7 ? 'tricky' : right >= 0.85 && quick >= 0.6 ? 'quick' : 'slow';
+    const many = (marks) => T.r.replace(marks, '').length / T.r.length, right = many(/0/g), timed = many(/[03]/g), quick = many(/[013]/g);
+    const days = T.n === undefined ? 3 : T.n; // earlier saves did not count them
+    if (right < 0.7) return 'tricky';
+    return right >= 0.85 && (timed ? days >= 2 && quick / timed >= 0.6 : days >= 3) ? 'quick' : 'slow';
   }
 
   /* Today's train. Leg 1 brings back what was missed on earlier days, leg 2 moves on along
      the line with a tip first, leg 3 mixes everything met so far. A question missed on the
-     way returns three later. from: how many were already answered today. */
-  function createDaily(know, { day, year, ladder, from = 0 }, r = Math.random) {
-    const waiting = due(know, day, year), again = [], recent = [];
-    let at = from, met = -1;
+     way returns three later. from: how many were already answered today. saved: what state() gave
+     when it was left, so it goes on with the same question and nothing that was missed is lost. */
+  function createDaily(know, { day, year, ladder, from = 0, saved = null }, r = Math.random) {
+    const S = saved || { at: from, met: -1, waiting: due(know, day, year), again: [], recent: [], held: null };
+    const { waiting, again, recent } = S;
+    let { at, met, held } = S, now = null; // held: handed out before the break and not answered
     const pick = (list) => list[Math.floor(r() * list.length)];
 
     function mix() {
@@ -122,23 +137,29 @@
       return q;
     }
 
+    function draw() {
+      if (again.length && again[0].at <= at) return { ...again.shift().question, repeat: true, kind: 'again' };
+      const leg = Math.floor((at - 1) / LEG);
+      if (leg !== 1 && waiting.length) { const key = waiting.shift(), q = ask(key, r); recent.push(q.key); return { ...q, kind: 'back' }; }
+      if (leg === 1) {
+        const n = Math.floor(ladder.rung / STAGES), q = fresh(() => make(STATIONS[n], ladder.rung % STAGES, r)), tip = n !== met;
+        met = n;
+        return { ...q, kind: 'new', showTip: tip };
+      }
+      return { ...fresh(mix), kind: 'mix' };
+    }
+
     return {
       length: LENGTH, legs: LENGTH / LEG,
       get at() { return at; },
       get waiting() { return waiting.length; },
       leg: (n) => Math.floor(n / LEG),
       missed(question) { if (!question.repeat) again.push({ at: at + 3, question }); },
+      // To be saved. answered: whether the last question has been.
+      state: (answered) => ({ at, met, waiting, again, recent, held: answered ? null : now }),
       next() {
-        at++;
-        if (again.length && again[0].at <= at) return { ...again.shift().question, repeat: true, kind: 'again' };
-        const leg = Math.floor((at - 1) / LEG);
-        if (leg !== 1 && waiting.length) { const key = waiting.shift(), q = ask(key, r); recent.push(q.key); return { ...q, kind: 'back' }; }
-        if (leg === 1) {
-          const n = Math.floor(ladder.rung / STAGES), q = fresh(() => make(STATIONS[n], ladder.rung % STAGES, r)), tip = n !== met;
-          met = n;
-          return { ...q, kind: 'new', showTip: tip };
-        }
-        return { ...fresh(mix), kind: 'mix' };
+        if (held) { now = held; held = null; } else { at++; now = draw(); }
+        return now;
       },
     };
   }
@@ -163,7 +184,7 @@
       home: [...facts, ...slow].slice(0, 3).map((k) => ({ text: say(k), answer: answer(k) })),
       days, tomorrow: due(know, day + 1, year).length,
       cell: (a, b) => state(know.facts[`x${Math.min(a, b)}x${Math.max(a, b)}`]),
-      topics: STATIONS.filter((s) => s.year === year || know.topics[s.id]).map((s) => ({ station: s, state: topicState(know.topics[s.id], s.pace) })),
+      topics: STATIONS.filter((s) => s.year === year || know.topics[s.id]).map((s) => ({ station: s, state: topicState(know.topics[s.id]) })),
     };
   }
 

@@ -63,6 +63,8 @@
   const known = (n) => FINDS.filter((f) => n >= f).length;
   const next = (n) => { const f = FINDS.find((v) => n < v); return f ? f - n : 0; };
   const MILES = [6, 10, 16];
+  // Shining stones are for getting it right, not for being quick: the question can be read before a rock is chosen.
+  const shines = (streak, putRight) => putRight || streak % 3 === 0;
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* The wall of rocks. topics: stations to ask about, the last one being where the child is now.
@@ -97,9 +99,9 @@
     }
     return {
       slots,
-      // The stone comes out and a new rock takes its place. quick: found shining.
-      took(i, quick) {
-        const { gem: g, size } = slots[i], found = { id: g.id, bright: quick, isNew: !mine.has(g.id), miles: MILES[size] + (quick ? 2 : 0) };
+      // The stone comes out and a new rock takes its place. bright: found shining.
+      took(i, bright) {
+        const { gem: g, size } = slots[i], found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
         mine.add(g.id); picks++; slots[i] = fill(size, g.id); settle();
         return found;
       },
@@ -156,7 +158,7 @@
     }
   }
 
-  const api = { GEMS, SIZES, byId, known, next, createMine, createCart, HALF, TOP };
+  const api = { GEMS, SIZES, byId, known, next, shines, createMine, createCart, HALF, TOP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Gems = api;
 })(typeof window !== 'undefined' ? window : globalThis);

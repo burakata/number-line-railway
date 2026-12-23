@@ -1,6 +1,6 @@
 # Dış inceleme: ne yapalım, ne yapmayalım
 
-23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **Bu bir öneridir. Burak henüz hiçbir adımı onaylamadı.**
+23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **Burak 1. adımı onayladı, aynı gün bu bilgisayarda yapıldı. Site henüz eski sürümde. 2-5. adımlar öneridir.**
 
 ## Somut hatalar
 
@@ -56,7 +56,7 @@
 
 ## Sıra
 
-1. **Güvenilir temel.** Hataların tümü, ölçüm kuralları, tuşlar, Git, tarayıcı testleri.
+1. **Güvenilir temel. Yapıldı.** Hataların tümü, ölçüm kuralları, tuşlar, Git, tarayıcı testleri. İki yerel oyuncu testi, oyuncular 3. adımda gelince yazılacak.
 2. **Yanlıştan öğrenme.** Yanlışa özel açıklama, resimler, "Show me", ilişkili işlemler. Year 3 ve 4.
 3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran, yedekleme, oyuncular, haftalık özet.
 4. **Taşlarla tren süsleme.**

@@ -29,6 +29,11 @@ test('mine: rocks keep their size and hold a stone and a question to match, for 
   }
 });
 
+test('mine: stones shine for three right in a row and for putting a mistake right, never for speed', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((streak) => Gems.shines(streak, false)), [false, false, true, false, false, true]);
+  assert.equal(Gems.shines(1, true), true);
+});
+
 test('mine: a wrong answer leaves the same stone in the rock and the question comes back once', () => {
   const m = mine(5), was = { ...m.slots[2] };
   m.missed(2);

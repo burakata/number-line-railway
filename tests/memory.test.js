@@ -102,14 +102,14 @@ test("today's train works on the very first day of every year, and at the top of
 test('report: names the table that causes trouble and what to ask at home', () => {
   const know = M.fresh();
   for (const b of [6, 7, 9]) answer(know, times(8, b), false, 20);
-  answer(know, times(2, 3), true, 20); answer(know, times(2, 3), true, 20);
+  answer(know, times(2, 3), true, 19); answer(know, times(2, 3), true, 20);
   const p = M.report(know, 20, 2);
   assert.equal(p.table, 8);
   assert.equal(p.home.length, 3);
   for (const h of p.home) { const [a, b] = h.text.split(' × '); assert.equal(h.answer, a * b); }
   assert.equal(p.tomorrow, 3);
   assert.equal(p.cell(9, 8), 'tricky'); assert.equal(p.cell(3, 2), 'quick'); assert.equal(p.cell(12, 12), 'new');
-  assert.deepEqual(p.days.at(-1), { day: 20, asked: 5, right: 2 });
+  assert.deepEqual(p.days.at(-1), { day: 20, asked: 4, right: 1 });
   assert.equal(M.report(M.fresh(), 20, 2).played, false);
 });
 
@@ -125,4 +125,79 @@ test('report: one quick right answer is not listed as something to work on', () 
   const know = M.fresh();
   answer(know, times(3, 8), true, 5); answer(know, times(4, 8), true, 5, { secs: 12 });
   assert.deepEqual(M.report(know, 5, 2).home.map((h) => h.text), ['4 × 8']);
+});
+
+test('going well needs quick answers on two different days', () => {
+  const know = M.fresh(), q = times(6, 7);
+  for (let i = 0; i < 5; i++) answer(know, q, true, 1);
+  assert.equal(M.state(know.facts.x6x7), 'slow');
+  answer(know, q, true, 2);
+  assert.equal(M.state(know.facts.x6x7), 'quick');
+  answer(know, q, true, 3, { secs: 20 }); // slow once: show it twice again
+  assert.equal(M.state(know.facts.x6x7), 'slow');
+  answer(know, q, true, 4); assert.equal(M.state(know.facts.x6x7), 'slow');
+  answer(know, q, true, 5); assert.equal(M.state(know.facts.x6x7), 'quick');
+});
+
+test('an answer that says nothing about speed neither helps nor harms', () => {
+  const know = M.fresh(), q = times(6, 7);
+  answer(know, q, true, 1); answer(know, q, true, 2);
+  answer(know, q, true, 3, { sure: false });
+  assert.equal(M.state(know.facts.x6x7), 'quick');
+  answer(know, times(4, 9), true, 1, { sure: false }); answer(know, times(4, 9), true, 2, { sure: false }); answer(know, times(4, 9), true, 3, { sure: false });
+  assert.equal(M.state(know.facts.x4x9), 'slow');
+  assert.deepEqual(M.report(know, 3, 2).home, [], 'not listed as something to work on');
+});
+
+test('questions that always have buttons: right on three days in a row, never by two lucky taps', () => {
+  const know = M.fresh(), prime = { text: 'Is 7 a prime number?', answer: 'Yes', choices: ['Yes', 'No'], station: n('primes'), stage: 0 }, state = () => M.state(know.facts['s:primes:0']);
+  for (let i = 0; i < 6; i++) answer(know, prime, true, 1);
+  assert.equal(state(), 'slow');
+  answer(know, prime, true, 2); assert.equal(state(), 'slow');
+  answer(know, prime, true, 3); assert.equal(state(), 'quick');
+  answer(know, prime, false, 4); assert.equal(state(), 'tricky');
+  let day = 5; for (const gap of [2, 4, 8, 16, 0]) { answer(know, prime, true, day); day += gap; }
+  assert.deepEqual(M.due(know, day + 99), [], 'learned in the end');
+});
+
+test('topics: going well takes two days, and can be reached with typed clocks and with buttons only', () => {
+  const Clock = Q.STATIONS[n('time')], topic = (know, id) => M.report(know, 9, 5).topics.find((t) => t.station.id === id).state;
+  const know = M.fresh(), clock = () => ({ ...Q.make(Clock, 0) }), prime = () => ({ ...Q.make(Q.STATIONS[n('primes')], 0) });
+  for (let i = 0; i < 8; i++) { answer(know, clock(), true, 1); answer(know, prime(), true, 1); }
+  assert.equal(topic(know, 'time'), 'slow'); assert.equal(topic(know, 'primes'), 'slow');
+  for (const day of [2, 3]) { answer(know, clock(), true, day); answer(know, prime(), true, day); }
+  assert.equal(topic(know, 'time'), 'quick'); assert.equal(topic(know, 'primes'), 'quick');
+});
+
+test('a second go at a question whose answer was just shown is counted apart', () => {
+  const know = M.fresh(), q = times(7, 8);
+  answer(know, q, false, 1); answer(know, { ...q, repeat: true }, true, 1); answer(know, times(3, 4), true, 1);
+  assert.deepEqual(know.days[1], { asked: 2, right: 1, again: 1 });
+});
+
+test('records saved by the earlier version keep their state', () => {
+  assert.equal(M.state({ r: '122' }), 'quick'); assert.equal(M.state({ r: '12' }), 'slow');
+  const know = M.fresh(); know.facts.x6x7 = { r: '22' }; know.topics.t348 = { r: '22222222', day: 1 };
+  assert.equal(M.report(know, 2, 2).topics.find((t) => t.station.id === 't348').state, 'quick');
+  answer(know, times(6, 7), true, 2);
+  assert.equal(M.state(know.facts.x6x7), 'quick');
+});
+
+test("today's train: put away at any point and taken out again, it goes on exactly as it would have", () => {
+  for (let stop = 1; stop < 24; stop++) for (const answered of [true, false]) {
+    const know = M.fresh(); for (const b of [3, 6, 7]) answer(know, times(8, b), false, 1);
+    const plain = M.createDaily(know, { day: 2, year: 2, ladder: Q.createLadder(36) }, rng(9)), r = rng(9);
+    let d = M.createDaily(know, { day: 2, year: 2, ladder: Q.createLadder(36) }, r);
+    for (let i = 1; i <= 24; i++) {
+      const want = plain.next(), got = d.next();
+      if (i === stop && !answered) { // left with the question still on screen: the same one is waiting
+        d = M.createDaily(know, { day: 2, year: 2, ladder: Q.createLadder(36), saved: JSON.parse(JSON.stringify(d.state(false))) }, r);
+        assert.deepEqual(d.next(), got);
+      }
+      assert.deepEqual(got, want, `question ${i}, stopped at ${stop}`);
+      if (i % 5 === 1) { plain.missed(want); d.missed(got); }
+      if (i === stop && answered) d = M.createDaily(know, { day: 2, year: 2, ladder: Q.createLadder(36), saved: JSON.parse(JSON.stringify(d.state(true))) }, r);
+      assert.equal(d.at, i);
+    }
+  }
 });
