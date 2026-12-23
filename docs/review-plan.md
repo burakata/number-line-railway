@@ -45,7 +45,7 @@
 | Haftalık özet | Kısmen | Gün, soru, ilk denemede doğru, yeni öğrenilenler. "+%7 gelişim" olmaz: sorular zorlaştıkça yüzde düşebilir |
 | Git ve tarayıcı testleri | Yapalım | Önce bu bilgisayarda Git. İncelemenin yedi testi yazılır |
 | Goods Yard | Yapalım, en son büyük iş | Bizim listemizde de birinciydi |
-| game.js'i bölmek | Yapalım | Burak istedi, bütün dosyalar için. Ayrıntı aşağıda. Oyun çift tıklamayla açılmaya devam etmeli |
+| game.js'i bölmek | Yapalım | Burak istedi, bütün dosyalar için. Ayrıntı aşağıda. Oyun çift tıklamayla açılmaya devam etmeli. `game.js` bölündü |
 | Zengin soru modeli | Kullanılan kadar | İpucu, ilgili işlem, sık yanlışlar. Kullanılmayan alan eklenmez |
 | Göreve özel matematik (un tartmak, bilet satmak) | Şimdilik hayır | Ağırlık ve para üstü soruları henüz yok. Onlar gelince |
 | High / Balanced / Low, 30 FPS, sonradan yükleme | Şimdilik hayır | Ayrıntı zaten kendiliğinden düşüyor. Gerçek tablette yavaşsa bakarız |
@@ -72,7 +72,7 @@ Burak'ın isteği: işler paralel yürüyebilsin ve kod temiz kalsın. 23 Aralı
 
 | Dosya | Durum | Karar |
 | --- | --- | --- |
-| `src/game.js` | 1.035 satır, 15 ayrı iş. En büyüğü soru döngüsü (312 satır). `finish` 98, `submit` 63 satır | Böl: kayıt, ses, soru çizimi, giriş sayfası, soru döngüsü, sonuçlar, maden girişi ve vitrin, büyükler sayfası, pencereler. Önce hepsinin kullandığı `run` ve `save` için küçük bir ortak yer |
+| `src/game.js` | 1.039 satır, 15 ayrı iş | **Bölündü.** `src/game/` içinde 18 parça, en uzunu `run.js` (266 satır). Liste [mühendislik notunda](engineering.md) |
 | `src/styles.css` | 361 uzun satır, her ekranın kuralı burada, telefon kuralları sonda | Böl: temel, giriş, harita, soru, maden ve sonuçlar. Telefon kuralı ait olduğu ekranın yanında durur |
 | `tests/browser/game.test.js` | 270 satır, her yeni iş buraya ekliyor | Böl: ortak yardımcılar, günün treni, maden, açıklamalar, ekrana sığma |
 | `src/scene3d/index.js` | `create` tek başına 259 satır: kamera, istasyon, engeller, kömür, maden | Böl, 4. adım trene dokunmadan önce |
@@ -86,7 +86,7 @@ Uzun satırlar da paralel çalışmayı zorlaştırıyor: `game.js` içinde 112,
 Kurallar:
 
 - Harita birleşince, başka kimse `game.js`'e dokunmazken yapılır. Yalnızca taşıma: çocuğun gördüğü hiçbir şey değişmez, testlerin hepsi aynı kalır.
-- Her PR bir dosyayı böler: önce `game.js`, sonra stiller ve testler, sonra sahneler.
+- Her PR bir dosyayı böler: önce `game.js` (yapıldı), sonra stiller ve testler, sonra sahneler.
 - Oyun çift tıklamayla açılmaya devam eder: düz `script` dosyaları, modül yok.
 - O zamana kadar yeni işler kendi dosyasında başlar, oyuna sonra bağlanır.
 
