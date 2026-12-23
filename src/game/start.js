@@ -2,7 +2,7 @@
 (function (Game) {
   'use strict';
 
-  const { scene, state, $, warm, body, drift, landing, trainPicture, tick, paintSound } = Game;
+  const { scene, state, $, warm, body, drift, landing, trainPicture, tick, paintSound, paintDriver } = Game;
 
   let last = performance.now();
   requestAnimationFrame(function loop(now) {
@@ -13,7 +13,7 @@
     requestAnimationFrame(loop);
   });
   scene.setTrain(state.save.train);
-  paintSound();
+  paintSound(); paintDriver();
   $('aboutButton').addEventListener('click', landing);
   landing();
   if (warm) setTimeout(() => { // so that the map opens at once

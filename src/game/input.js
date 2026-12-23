@@ -4,24 +4,28 @@
 
   const {
     main, body, state, scene, $, store, landing, story, telling, home, chooser, start, choose, press, submit,
-    startBonus, gems, exhibit, anotherFact, report, showMe, pause,
+    startBonus, gems, exhibit, anotherFact, report, showMe, play, drivers, pause,
   } = Game;
 
   main.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.year !== undefined && ['home', 'landing'].includes(body.dataset.view)) {
-      const y = state.save.year = +b.dataset.year;
-      store();
-      if (!state.save.met) { state.save.met = true; store(); story(y, Story.intro.map((beat) => ({ beat })), home); return; }
-      home('.year');
+      const go = () => {
+        const y = state.save.year = +b.dataset.year;
+        store();
+        if (!state.save.met) { state.save.met = true; store(); story(y, Story.intro.map((beat) => ({ beat })), home); return; }
+        home('.year');
+      };
+      if (body.dataset.view === 'landing') play(go); else go(); // a year on the front page is for the player who is chosen next
     }
     else if (b.dataset.lesson) showMe(+b.dataset.lesson);
     else if (b.dataset.act === 'coal') startBonus();
     else if (b.dataset.act === 'gems') gems();
     else if (b.dataset.gem) exhibit(b.dataset.gem);
     else if (b.dataset.act === 'fact') anotherFact();
-    else if (b.dataset.act === 'play') home();
+    else if (b.dataset.act === 'play') play();
+    else if (b.dataset.act === 'drivers') drivers();
     else if (b.dataset.act === 'report') report();
     else if (b.dataset.act === 'front') landing();
     else if (b.dataset.act === 'mix') chooser('mix', 'mine');

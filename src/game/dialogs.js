@@ -3,7 +3,7 @@
   'use strict';
 
   const { fmt } = Questions;
-  const { $, state, portrait, scene, live, main, store, fresh, sounds, note, home, railway, endBonus } = Game;
+  const { $, state, portrait, scene, live, main, store, book, nameOf, sounds, note, home, railway, endBonus } = Game;
 
   function openShed() {
     const d = $('shed');
@@ -22,8 +22,8 @@
       $('shed').querySelectorAll('[data-train]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     } else if ('close' in b.dataset) $('shed').close();
     else if ('reset' in b.dataset) {
-      if (b.dataset.reset !== 'sure') { b.dataset.reset = 'sure'; b.textContent = 'Press again to clear miles, trains and best scores'; return; }
-      state.save = { ...fresh(), sound: state.save.sound }; store(); scene.setTrain(state.save.train); $('shed').close(); home();
+      if (b.dataset.reset !== 'sure') { b.dataset.reset = 'sure'; b.textContent = `Press again to clear ${Game.many() ? `everything ${nameOf(book.now)} has done` : 'miles, trains and best scores'}`; return; }
+      Game.take({ ...Save.fresh(), sound: state.save.sound }); store(); $('shed').close(); home(); // only this player's
     }
   });
 

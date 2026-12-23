@@ -26,7 +26,7 @@ function storage(start = {}, room = Infinity) {
 const book = (box) => S.open(() => box);
 const all = (box) => Object.fromEntries(box.map);
 
-// How the game reads its save today (game.js, 23 December 2026), before there were players. It must find a good save whatever has happened here.
+// How the game reads its save today (23 December 2026), before there were players. It must find a good save whatever has happened here.
 function before(box) {
   const fresh = () => ({ year: null, here: {}, open: {}, met: false, stamps: {}, miles: 0, train: 'pip', best: {}, pick: {}, pace: 5, sound: true,
     know: M.fresh(), daily: { day: 0, at: 0, right: 0 }, gems: {} });
@@ -180,11 +180,10 @@ test('a copy holds everything the game saves, except the questions of a train th
 });
 
 // When the game starts to save something new, this fails until save.js knows it, so that copies never leave it out in silence.
-test('every part of the save and every best score in game.js is known here', () => {
-  const game = fs.readFileSync(path.join(__dirname, '../src/game.js'), 'utf8'), line = game.match(/const fresh = \(\) => \(\{(.*)\}\);/);
-  if (line) assert.deepEqual(Object.keys(new Function('Memory', `return {${line[1]}}`)(M)), Object.keys(S.fresh()));
-  else assert.match(game, /Save\.(fresh|open)/);
-  const used = new Set([...game.matchAll(/save\.([a-z]\w*)/g)].map((m) => m[1]));
+test('every part of the save and every best score in the game is known here', () => {
+  const parts = path.join(__dirname, '../src/game'), game = fs.readdirSync(parts).map((f) => fs.readFileSync(path.join(parts, f), 'utf8')).join('\n');
+  assert.match(game, /Save\.open\(/); assert.match(game, /\.best\['clear' \+ y\]/);
+  const used = new Set([...game.matchAll(/state\.save\.([a-z]\w*)/g)].map((m) => m[1]));
   for (const k of used) assert.ok(k in S.fresh() || ['reached'].includes(k), `save.${k}`);
   for (const [, m] of game.matchAll(/save\.best\['(\w+)' \+ y\]/g)) assert.ok(S.BEST.includes(m + 0), m);
   const scene = fs.readFileSync(path.join(__dirname, '../src/scene.js'), 'utf8').match(/const TRAINS = \[([\s\S]*?)\n {2}\];/)[1];
