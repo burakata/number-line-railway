@@ -312,4 +312,7 @@ dialog h2 { font-size: 32px; margin-bottom: 6px; } #paused { width: min(460px, c
   .ask.is-wrong:has(.visual) { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
   .is-wrong .visual { grid-row: 1 / 3; max-width: 34vw; } .is-wrong .visual ~ .note .tip { font-size: 17px; margin-top: 2px; } .is-wrong .visual ~ .note .row { margin-top: 6px; } .is-wrong .visual ~ .note.bad { font-size: 23px; }
   .play:has(.note .go) .ask { grid-column: 1 / -1; }
+  /* the button beside the words, so a long tip cannot push it off the screen */
+  .is-wrong .note:has(.go) { position: relative; padding-right: 196px; min-height: 56px; } .is-wrong .note .row, .is-wrong .visual ~ .note .row { position: absolute; right: 0; top: 50%; margin: 0; width: 184px; transform: translateY(-50%); } .is-wrong .note .go { width: 100%; padding-inline: 8px; font-size: 21px; }
 }
+@media (min-width: 481px) and (max-width: 640px) and (max-height: 500px) { .is-wrong .visual { grid-row: 1; } .is-wrong .visual svg { max-height: 24vh; } .is-wrong .visual ~ .note { grid-column: 1 / -1; } } /* picture beside the sum, words under both */

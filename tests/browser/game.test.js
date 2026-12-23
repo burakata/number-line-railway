@@ -17,11 +17,11 @@ before(async () => {
 after(() => browser && browser.close());
 
 // A fresh child in Year 3 on the choosing page, unless told otherwise. Any error or outside request fails the test.
-async function open(t, { save = {}, size = [1280, 800], flat = true } = {}) {
+async function open(t, { save = {}, size = [1280, 800], flat = true, wait = 8000 } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage(), bad = [];
   page.on('pageerror', (e) => bad.push(e.message));
   page.on('request', (r) => { if (/^https?:/.test(r.url())) bad.push('asked for ' + r.url()); });
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(wait);
   t.after(async () => { await context.close(); assert.deepEqual(bad, []); });
   await page.addInitScript((s) => { if (!localStorage.getItem('number-line-v1')) localStorage.setItem('number-line-v1', s); }, JSON.stringify({ year: 2, met: true, sound: false, ...save }));
   const G = {
@@ -165,8 +165,26 @@ test('in the browser', together, async (t) => {
     await G.play('mine', n('time')); await fits('rocks'); await G.page.click('[data-rock="2"]'); await G.phase('ask'); await fits('clock'); await G.answer(false); await fits('clock, after a mistake');
   });
 
+  // Some tips are longer than others, so one question per screen is not enough.
+  for (const size of [[568, 320], [667, 375], [844, 390], [320, 568]]) t.test(`Next question fits on a ${size.join(' by ')} screen after a mistake in any topic`, async (t) => {
+    const G = await open(t, { size }); await G.play('practice'); await G.run(() => document.fonts.ready.then(() => true));
+    const low = await G.run((h) => {
+      const run = __run(), out = [];
+      for (const s of Questions.STATIONS) for (let i = 0; i < 24; i++) {
+        const q = Questions.make(s, i % 3); delete q.choices;
+        Object.assign(run, { q, phase: 'ask', typed: q.time ? (q.answer === '1:01' ? '1:02' : '1:01') : '98765' });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        const b = document.querySelector('.note .go'), to = b ? Math.round(b.getBoundingClientRect().bottom) : Infinity;
+        if (to > h) out.push(`${s.id}: ${q.text} down to ${to}`);
+      }
+      return out;
+    }, size[1]);
+    assert.deepEqual(low, []);
+  });
+
   t.test('the 3D railway draws and the game plays in front of it', async (t) => {
-    const G = await open(t, { flat: false, size: [800, 600] }); await G.play('express');
+    const G = await open(t, { flat: false, size: [800, 600], wait: 40000 }); // about one picture a second without a graphics card
+    await G.play('express');
     assert.ok(await G.run(() => __scene.detail.triangles) > 1000, 'the 3D scene is the one in use');
     await G.answer(); assert.equal(await G.run(() => __run().right), 1);
   });
