@@ -9,7 +9,7 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Record the story voices | After changing words in `src/story.js`: see the top of `scripts/record-voices.mjs` | New files in `src/voices`; delete the old one. `npm test` fails until they match |
 | Run locally | Open `index.html`, or `npm start` | Game at http://localhost:4180 |
 | Unit tests | `npm test` | 51 pass. Every topic and stage is sampled and equations are recalculated independently |
-| Browser tests | `npm run test:browser` | 19 pass in about 50 seconds. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
+| Browser tests | `npm run test:browser` | 23 pass in about a minute. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
 | Type checks and lint | None set up | |
 | On every pull request | `.github/workflows` | Checks: `npm test`, the browser tests, built files match their source. Security: CodeQL and `npm audit`, also every Monday. These must be green before a merge |
 | Code review | CodeRabbit, settings in `.coderabbit.yaml` | Comments in Turkish. A repository with under 10 stars may need the comment `@coderabbitai review` |
