@@ -68,8 +68,9 @@
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* The wall of rocks. topics: stations to ask about, the last one being where the child is now.
-     make(station, stage) gives a question. have: what is already in the cabinet. */
-  function createMine({ topics, make, have = {}, r = Math.random, even = false }) {
+     make(station, stage) gives a question. have: what is already in the cabinet.
+     related(question): the same fact in another form, for when a missed one has been put right. */
+  function createMine({ topics, make, have = {}, r = Math.random, even = false, related = () => null }) {
     const recent = [], again = [], mine = new Set(Object.keys(have));
     let picks = 0, made = 0, last = null, extra = mine.size > 0; // extra: this visit still has a new stone to bring
     const slots = [0, 1, 2].map((size) => fill(size));
@@ -95,14 +96,18 @@
     }
     function fill(size, not) { return { id: ++made, size, gem: gem(size, not), q: question(size) }; }
     function settle() { // a missed question comes back in a rock of the same size, two picks later
-      for (let i = again.length - 1; i >= 0; i--) if (again[i].at <= picks) { const { size, q } = again.splice(i, 1)[0]; slots[size].q = { ...q, repeat: true }; }
+      for (let i = again.length - 1; i >= 0; i--) {
+        const { at, size, q } = again[i];
+        if (at > picks || q.related && slots[size].q.repeat) continue; // another form never takes the place of a missed one
+        again.splice(i, 1); slots[size].q = { ...q, repeat: true };
+      }
     }
     return {
       slots,
       // The stone comes out and a new rock takes its place. bright: found shining.
       took(i, bright) {
-        const { gem: g, size } = slots[i], found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
-        mine.add(g.id); picks++; slots[i] = fill(size, g.id); settle();
+        const { gem: g, size, q } = slots[i], other = q.repeat && !q.related && related(q), found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
+        mine.add(g.id); picks++; slots[i] = fill(size, g.id); if (other) again.push({ at: picks + 2, size, q: other }); settle();
         return found;
       },
       // The stone is still in there: the same rock, with another question.

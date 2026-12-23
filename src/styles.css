@@ -307,12 +307,55 @@ dialog h2 { font-size: 32px; margin-bottom: 6px; } #paused { width: min(460px, c
 
 @media (min-width: 601px) and (max-width: 900px) and (min-height: 501px) { .card { top: 104px; width: 480px; } }
 @media (max-width: 350px) { .card { grid-template-columns: 1fr; padding-left: 12px; } .card canvas { display: none; } .card p { font-size: 15px; } .top-tools { gap: 6px; } .tool { padding-inline: 10px; font-size: 14px; } }
-/* A mistake with a picture on a phone held sideways: picture beside the words */
+/* A mistake with a picture on a phone held sideways: picture beside the words. (.why has its own layout, below) */
 @media (min-width: 481px) and (max-height: 500px) {
-  .ask.is-wrong:has(.visual) { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
-  .is-wrong .visual { grid-row: 1 / 3; max-width: 34vw; } .is-wrong .visual ~ .note .tip { font-size: 17px; margin-top: 2px; } .is-wrong .visual ~ .note .row { margin-top: 6px; } .is-wrong .visual ~ .note.bad { font-size: 23px; }
-  .play:has(.note .go) .ask { grid-column: 1 / -1; }
+  .ask.is-wrong:not(.why):has(.visual) { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
+  .is-wrong:not(.why) .visual { grid-row: 1 / 3; max-width: 34vw; } .is-wrong:not(.why) .visual ~ .note .tip { font-size: 17px; margin-top: 2px; } .is-wrong:not(.why) .visual ~ .note .row { margin-top: 6px; } .is-wrong:not(.why) .visual ~ .note.bad { font-size: 23px; }
+  .play:has(.note .go) { padding-block: 2px 4px; } .play:has(.note .go) .ask { grid-column: 1 / -1; } .play:has(.note .go) #pad { display: none; }
   /* the button beside the words, so a long tip cannot push it off the screen */
-  .is-wrong .note:has(.go) { position: relative; padding-right: 196px; min-height: 56px; } .is-wrong .note .row, .is-wrong .visual ~ .note .row { position: absolute; right: 0; top: 50%; margin: 0; width: 184px; transform: translateY(-50%); } .is-wrong .note .go { width: 100%; padding-inline: 8px; font-size: 21px; }
+  .is-wrong:not(.why) .note:has(.go) { position: relative; padding-right: 196px; min-height: 56px; } .is-wrong:not(.why) .note .row, .is-wrong:not(.why) .visual ~ .note .row { position: absolute; right: 0; top: 50%; margin: 0; width: 184px; transform: translateY(-50%); } .is-wrong:not(.why) .note .go { width: 100%; padding-inline: 8px; font-size: 21px; }
 }
-@media (min-width: 481px) and (max-width: 640px) and (max-height: 500px) { .is-wrong .visual { grid-row: 1; } .is-wrong .visual svg { max-height: 24vh; } .is-wrong .visual ~ .note { grid-column: 1 / -1; } } /* picture beside the sum, words under both */
+@media (min-width: 481px) and (max-width: 640px) and (max-height: 500px) { .is-wrong:not(.why) .visual { grid-row: 1; } .is-wrong:not(.why) .visual svg { max-height: 24vh; } .is-wrong:not(.why) .visual ~ .note { grid-column: 1 / -1; } } /* picture beside the sum, words under both */
+
+/* After a mistake on a Year 3 or 4 topic: the right answer, one picture, why it is so, and the way on.
+   --max is the tallest a picture may be, --r its shape and --w the size it was drawn at. */
+.note .row { justify-content: center; margin-top: 14px; } .why .row button { padding-inline: 20px; white-space: nowrap; } .why .row .plain { font: 700 18px/1 var(--text); }
+.ask.why { --max: 24vh; } .ask.why .visual { margin: 4px auto 0; } .ask.why .visual svg { width: min(100%, var(--w), calc(var(--max) * var(--r))); max-height: none; }
+.why .sum { font-size: clamp(27px, 4vw, 46px); } .why .full { display: block; } .why .note { min-height: 0; } .why .note.bad .tip { text-wrap: balance; } .tip i, .worked li i { display: inline-block; font-style: normal; }
+@media (min-width: 1101px), (min-width: 481px) and (max-height: 500px) { /* a tall picture stands beside the words */
+  .ask.why:has(.tall) { --max: 31vh; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-content: center; align-items: center; } .ask.why:has(.tall)::before { display: none; }
+  .ask.why:has(.tall) .note { display: contents; } .ask.why:has(.tall) .visual { grid-column: 1; grid-row: 1 / 5; margin: 0; max-width: none; } .ask.why:has(.tall) .visual svg { width: min(20vw, var(--w), calc(var(--max) * var(--r))); }
+  .ask.why:has(.tall) :is(.sum, .full, .tip, .row) { grid-column: 2; } .why:has(.tall) .sum { font-size: 34px; } .why:has(.tall) .row button { padding-inline: 16px; }
+}
+@media (min-width: 481px) and (max-height: 500px) {
+  .play:has(.why) .where { display: none; } .play .ask.why { padding: 11px 16px; }
+  .why .sum, .why:has(.tall) .sum { font-size: 21px; } .why .note.bad { font-size: 21px; line-height: 1.2; } .why .note.bad .tip { font-size: 17px; line-height: 1.25; margin-top: 3px; } .why .row { margin-top: 6px; } .why .row button { min-height: 44px; font-size: 19px; padding-inline: 14px; } .why .row .plain { font-size: 17px; }
+  .ask.why:has(.tall) { --max: 56vh; } .ask.why:has(.tall) .visual svg { width: min(35vw, var(--w), calc(var(--max) * var(--r))); }
+  .ask.why:has(.wide) { --max: min(27vh, 100vh - 258px); display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 2px 22px; } .ask.why:has(.wide) .note { display: contents; } .ask.why:has(.wide) :is(.visual, .tip, .row) { flex: 0 0 100%; margin-block: 0; max-width: none; }
+  .ask.why:has(.tall) .row { flex-wrap: nowrap; }
+  /* four columns of digits, or crates in a wide yard: beside the words too, or their labels are too small to read */
+  .ask.why:has(.wide:is(.places, .yard)) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; align-content: center; } .ask.why:has(.wide:is(.places, .yard)) .visual { grid-row: 1 / 5; } .ask.why:has(.wide:is(.places, .yard)) .visual svg { width: min(41vw, var(--w)); } .ask.why:has(.wide:is(.places, .yard)) :is(.sum, .full, .tip, .row) { grid-column: 2; } .ask.why:has(.wide:is(.places, .yard)) .row { flex-wrap: nowrap; gap: 8px; } .ask.why:has(.wide:is(.places, .yard)) .row button { padding-inline: 10px; font-size: 17px; }
+}
+@media (max-width: 480px) { .why .row { gap: 8px; } .why .row button { padding-inline: 16px; font-size: 20px; min-height: 52px; } .why .row .plain { font-size: 17px; } }
+@media (max-width: 350px) { .why .sum { font-size: 23px; } .why .note.bad { font-size: 22px; } .why .note.bad .tip { font-size: 17px; line-height: 1.3; } .why .row { gap: 6px; } .why .row button { padding-inline: 11px; font-size: 18px; } .why .row .plain { font-size: 16px; } .ask.why { --max: 21vh; padding-inline: 14px; } .ask.why:has(.clock) { --max: 24vh; } }
+
+/* Show me */
+#showMe { min-height: 44px; padding: 4px 14px; font-size: 17px; line-height: 1.2; } .chosen:has(#showMe:not([hidden])) { flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; } .chosen:has(#showMe:not([hidden])) p { flex: 1 1 100%; }
+#lesson { width: min(860px, calc(100vw - 24px)); }
+.worked { --max: 34vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px 28px; align-items: center; margin-top: 10px; background: var(--cream); outline: 3px solid var(--ink); outline-offset: -9px; padding: 24px 26px; }
+.worked .sum { text-align: center; } .worked .slot { border-color: var(--good); color: var(--good); height: 1.35em; }
+.see { display: grid; grid-column: 1; grid-row: 1 / 3; } .see > * { grid-area: 1 / 1; visibility: hidden; align-self: center; } .see > .on { visibility: visible; } .see svg { display: block; margin: 0 auto; height: auto; width: min(100%, var(--w), calc(var(--max) * var(--r))); }
+.worked ol { list-style: none; counter-reset: step; padding: 0; display: grid; gap: 8px; align-self: start; } .worked li { counter-increment: step; position: relative; min-height: 30px; padding-left: 40px; font-size: 19px; line-height: 1.35; visibility: hidden; color: var(--soft); text-wrap: balance; } .worked li.on { visibility: visible; } .worked li.now { color: var(--ink); font-weight: 600; }
+.worked li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 3px solid var(--line); color: var(--ink); font: 400 15px/1 var(--display); } .worked li.now::before { background: var(--line); color: #fff; }
+.worked .frac > :first-child { border-width: 2px; } .worked .sum .frac > :first-child { border-width: 4px; }
+#lesson .row { align-items: center; margin-top: 18px; } #lesson .after { flex: 1 1 14em; visibility: hidden; color: var(--soft); font-size: 17px; line-height: 1.3; } #lesson .after.on { visibility: visible; }
+@media (min-width: 701px) and (min-height: 501px) { .worked:has(.wide) { grid-template-columns: minmax(0, 1fr); } .worked:has(.wide) .see { grid-row: auto; } }
+@media (max-width: 700px) and (min-height: 501px) { .worked { --max: 26vh; grid-template-columns: minmax(0, 1fr); padding: 20px 18px; } .see { grid-row: auto; } .worked li { font-size: 18px; } #lesson h2 { font-size: 25px; } }
+@media (max-height: 500px) { #lesson { padding: 10px 14px; max-height: calc(100vh - 8px); } #lesson h2 { font-size: 19px; margin: 0; } .worked { --max: 52vh; margin-top: 6px; padding: 13px 16px; gap: 4px 18px; } .worked .sum { font-size: 23px; } .worked ol { gap: 3px; } .worked li { font-size: 16px; line-height: 1.22; padding-left: 30px; min-height: 23px; } .worked li::before { width: 24px; height: 24px; font-size: 13px; border-width: 2px; } #lesson .row { margin-top: 7px; flex-wrap: nowrap; } #lesson .row button { min-height: 44px; font-size: 19px; } #lesson .after { font-size: 14px; } }
+@media (max-width: 480px) and (max-height: 700px), (max-height: 350px) { /* a small phone: one step at a time, in the same place */
+  .worked ol { gap: 0; } .worked li { grid-area: 1 / 1; } .worked li:not(.now) { visibility: hidden; }
+}
+@media (max-width: 480px) and (max-height: 700px) { #lesson { padding: 14px; } #lesson h2 { font-size: 21px; margin: 0; } .worked { --max: 30vh; padding: 18px 16px; margin-top: 8px; gap: 8px; } .worked .sum { font-size: 23px; } #lesson .row { margin-top: 12px; } }
+@media (max-height: 350px) { .worked li { font-size: 18px; } }
+@media (max-width: 480px), (max-height: 500px) { :is(.why, .worked) .slot { border-width: 3px; } } /* room for the digits */
+@media (max-width: 350px) { .worked { --max: 27vh; padding: 14px; } .worked li { font-size: 17px; line-height: 1.25; padding-left: 33px; min-height: 26px; } .worked li::before { width: 25px; height: 25px; font-size: 13px; border-width: 2px; } #lesson .row { gap: 8px; } #lesson .row button { padding-inline: 14px; font-size: 19px; } #lesson .after { font-size: 15px; } }

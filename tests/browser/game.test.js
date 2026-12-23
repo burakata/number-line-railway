@@ -8,6 +8,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright-core');
 
 const GAME = pathToFileURL(path.join(__dirname, '../../index.html')).href;
+const Memory = require('../../src/memory.js');
 const n = (id) => require('../../src/questions.js').STATIONS.find((s) => s.id === id).n;
 let browser;
 before(async () => {
@@ -166,10 +167,26 @@ test('in the browser', together, async (t) => {
     await G.play('mine', n('time')); await fits('rocks'); await G.page.click('[data-rock="2"]'); await G.phase('ask'); await fits('clock'); await G.answer(false); await fits('clock, after a mistake');
   });
 
-  // Some tips are longer than others, so one question per screen is not enough.
-  for (const size of [[568, 320], [667, 375], [844, 390], [320, 568]]) t.test(`Next question fits on a ${size.join(' by ')} screen after a mistake in any topic`, async (t) => {
-    const G = await open(t, { size }); await G.play('practice'); await G.run(() => document.fonts.ready.then(() => true));
-    const low = await G.run((h) => {
+  // Some tips and pictures are bigger than others, so one question per screen is not enough.
+  for (const size of [[568, 320], [667, 375], [844, 390], [320, 568], [390, 844], [768, 1024], [1280, 800]]) t.test(`Next question fits on a ${size.join(' by ')} screen after a mistake in any topic, and so does every step of Show me`, async (t) => {
+    const G = await open(t, { size }); await G.run(() => document.fonts.ready.then(() => true));
+    await G.play('mine', n('time')); await G.page.click('[data-rock="0"]'); await G.phase('ask'); await G.answer(false); // Show me says the most when it is opened there
+    assert.deepEqual(await G.run(async ([w, h]) => {
+      const out = [], b = document.querySelector('.note [data-lesson]'), d = document.querySelector('#lesson'), now = performance.now.bind(performance); let tick = 0;
+      performance.now = () => (tick += 1000); // as if a second went by between two taps
+      for (const s of Questions.STATIONS.filter((s) => Explain.LESSONS[s.id])) {
+        b.dataset.lesson = s.n; b.click();
+        for (let step = 1; step <= 3; step++) {
+          const all = [...d.querySelectorAll('button, .see > .on svg, li.now')].map((x) => x.getBoundingClientRect());
+          if (d.scrollHeight > d.clientHeight || all.some((r) => !r.width || r.top < 0 || r.bottom > h || r.left < 0 || r.right > w)) out.push(`${s.id}, step ${step}`);
+          if (step < 3) d.querySelector('[data-step]').click();
+        }
+        d.close(); await new Promise((done) => setTimeout(done, 20)); // the run goes on once it has closed
+      }
+      performance.now = now; return out;
+    }, size), []);
+    await G.leave(); await G.play('practice');
+    const low = await G.run(([w, h]) => {
       const run = __run(), out = [];
       for (const s of Questions.STATIONS) for (let i = 0; i < 24; i++) {
         const q = Questions.make(s, i % 3); delete q.choices;
@@ -177,10 +194,70 @@ test('in the browser', together, async (t) => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         const b = document.querySelector('.note .go'), to = b ? Math.round(b.getBoundingClientRect().bottom) : Infinity;
         if (to > h) out.push(`${s.id}: ${q.text} down to ${to}`);
+        if (!Explain.LESSONS[s.id]) continue; // the topics with an explanation, a picture and Show me
+        const all = [...document.querySelectorAll('.note .row button, .note .tip, .ask svg')].map((x) => x.getBoundingClientRect()), draw = document.querySelectorAll('.ask svg'), page = document.documentElement;
+        if (all.some((r) => r.bottom > h || r.left < 0 || r.right > w) || page.scrollHeight > h || page.scrollWidth > w) out.push(`${s.id}: ${q.text} does not fit`);
+        if (draw.length !== 1 || !draw[0].getAttribute('aria-label') || draw[0].getBoundingClientRect().height < 48) out.push(`${s.id}: ${q.text} has ${draw.length} pictures`);
+        const wide = draw[0].getBoundingClientRect().width / draw[0].viewBox.baseVal.width, letters = Math.min(...[...draw[0].querySelectorAll('text')].map((x) => x.getAttribute('font-size') * wide));
+        if (letters < 9.9) out.push(`${s.id}: ${q.text} has letters of ${letters.toFixed(1)}`);
+        if (document.querySelectorAll('.tip').length !== 1 || all.length !== 4) out.push(`${s.id}: ${q.text} says two things`);
       }
       return out;
-    }, size[1]);
+    }, size);
     assert.deepEqual(low, []);
+  });
+
+  t.test('a mistake is explained with a picture, and Show me from there comes back to it with nothing counted', async (t) => {
+    const G = await open(t, { save: { year: 3 } }); await G.play('practice', n('t679'));
+    assert.equal(await G.page.locator('.ask svg, [data-lesson]').count(), 0, 'nothing given away before the answer');
+    await G.answer(false); await G.phase('wrong');
+    const [why, tip, full, label] = await G.run(() => { const q = __run().q, at = (x) => document.querySelector(x); return [Explain.explain(q).say, at('.note .tip').textContent.replace(/\u00a0/g, ' '), at('.note .full').textContent === q.full, at('.ask svg').getAttribute('aria-label')]; });
+    assert.equal(tip, why); assert.ok(full); assert.match(label, /wagons? with \d+ crates? on each/); assert.ok((await G.page.textContent('#live')).endsWith(why), 'read out too');
+    const before = await G.run(() => JSON.stringify([localStorage.getItem('number-line-v1'), __run().asked, __run().misses.length]));
+    await G.page.click('.note [data-lesson]');
+    const step = () => G.run(() => [document.querySelectorAll('#lesson li.on').length, document.querySelectorAll('#lesson .see > .on').length, document.querySelector('#lesson [data-step]').textContent, document.querySelector('#lesson [data-other]').textContent]);
+    assert.deepEqual(await step(), [1, 1, 'Next step', 'Close']);
+    await G.page.waitForTimeout(350); await G.run(() => { const b = document.querySelector('#lesson [data-step]'); b.click(); b.click(); }); assert.deepEqual(await step(), [2, 1, 'Next step', 'Close'], 'one tap, one step');
+    await G.page.keyboard.press('Escape'); assert.equal(await G.run(() => document.querySelector('#lesson').open), false);
+    await G.page.click('.note [data-lesson]'); for (let i = 0; i < 2; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
+    assert.deepEqual(await step(), [3, 1, 'Carry on', 'Try it']); assert.equal(await G.page.innerText('#lesson .slot'), '63');
+    await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]');
+    assert.equal(await G.run(() => JSON.stringify([localStorage.getItem('number-line-v1'), __run().asked, __run().misses.length])), before);
+    assert.match(await G.page.innerText('.note'), /Next question/); await G.next(); await G.phase('ask', 2); await G.answer(); await G.phase('ask', 3);
+  });
+
+  t.test('Show me before trying a topic: follows the topic tapped last, then Try it is practice on it', async (t) => {
+    const G = await open(t), b = G.page.locator('#showMe'); assert.equal(await b.innerText(), 'Show me: 3, 4 and 8 times tables');
+    await G.page.click(`[data-topic="${n('frac3')}"]`); assert.equal(await b.innerText(), 'Show me: Fractions');
+    await G.page.click(`[data-topic="${n('time')}"]`); assert.equal(await b.innerText(), 'Show me: Tell the time');
+    await b.click(); await G.page.click('#lesson [data-other]'); assert.equal(await G.run(() => document.querySelector('#lesson').open), false, 'left at once');
+    await b.click(); for (let i = 0; i < 3; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
+    await G.phase('ask', 1); assert.deepEqual(await G.run(() => [__run().mode, __run().topics]), ['practice', [n('time')]]);
+    const s = await G.saved(); assert.deepEqual(s.know.days, {}, 'nothing counted'); assert.deepEqual(s.pick[2], [n('time'), n('frac3')], 'the choice is still there');
+    await G.leave(); await G.page.click('[data-year="4"]'); assert.equal(await b.isVisible(), false, 'Year 5 has none yet');
+  });
+
+  t.test("today's train: a missed fact put right comes back in another form, also after a break, and Try it lets the train wait", async (t) => {
+    const know = Memory.fresh(); Memory.record(know, { question: { text: '7 × 8 = □', answer: 56, station: n('t348'), stage: 1 }, ok: false, secs: 3, pace: 5, day: Memory.dayOf() - 1 }); // missed yesterday, so it comes first
+    const G = await open(t, { save: { know } }); await G.play('daily'); assert.match(await G.answer(false), /^(7 × 8|8 × 7) = □$/);
+    await G.next(); for (let i = 2; i <= 5; i++) { await G.phase('ask', i); await G.answer(); }
+    await G.phase('ask', 6); await G.home(); await G.play('daily'); await G.answer(); await G.phase('ask', 7);
+    const [text, answer, where] = await G.run(() => [__run().q.text, __run().q.answer, document.querySelector('.where').textContent]);
+    assert.match(where, /^Turn it round/); assert.match(`${text} ${answer}`, /^(56 ÷ 8 = □ 7|8 × □ = 56 7)$/);
+    await G.answer(false); await G.phase('wrong'); await G.page.click('.note [data-lesson]');
+    for (let i = 0; i < 2; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
+    assert.match(await G.page.innerText('#lesson .after'), /Today's train will wait for you/); await G.page.click('#lesson [data-other]');
+    await G.phase('ask', 1); assert.equal(await G.run(() => __run().mode), 'practice'); await G.leave();
+    assert.match(await G.page.innerText('.board'), /Waiting at question 8 of 24/); await G.play('daily'); assert.deepEqual(await G.run(() => [__run().asked, __run().right]), [8, 5]);
+  });
+
+  t.test('mine: a mistake is explained there too, and the other form of the fact is no shining stone', async (t) => {
+    const G = await open(t); await G.play('mine', n('t348')); const take = async (rock, asked, right = true) => { await G.phase('pick'); await G.page.click(`[data-rock="${rock}"]`); await G.phase('ask', asked); return G.answer(right); };
+    await take(0, 1, false); assert.match(await G.page.innerText('.note .row'), /Choose a rock\s+Show me/); assert.equal(await G.page.locator('.ask svg').count(), 1); await G.next();
+    await take(1, 2); await take(2, 3, false); await G.next(); // so that three in a row does not make the stones shine
+    await take(0, 4); assert.equal(await G.run(() => __run().found.at(-1).bright), true); await take(1, 5, false); await G.next(); await take(1, 6);
+    await G.phase('pick'); await G.page.click('[data-rock="0"]'); await G.phase('ask', 7);
+    assert.ok(await G.run(() => __run().q.related)); await G.answer(); assert.equal(await G.run(() => __run().found.at(-1).bright), false);
   });
 
   t.test('the 3D railway draws and the game plays in front of it', async (t) => {

@@ -43,6 +43,23 @@ test('mine: a wrong answer leaves the same stone in the rock and the question co
   m.missed(2); for (let i = 0; i < 6; i++) { m.took(1, false); assert.ok(!m.slots[2].q.repeat); }
 });
 
+test('mine: put right, the fact comes back once more in another form, and never in place of a missed question', () => {
+  const related = (q) => ({ ...q, key: 'other ' + q.key, related: true, repeat: true });
+  for (let seed = 1; seed < 40; seed++) {
+    const m = mine(seed, { related }), was = m.slots[1].q.key, others = () => m.slots.filter((x) => x.q.related).length;
+    m.missed(1); m.took(0, false); m.took(0, false); assert.equal(m.slots[1].q.key, was); assert.equal(others(), 0, 'not before it is put right');
+    m.took(1, true); assert.equal(others(), 0); m.took(0, false); assert.equal(others(), 0); m.took(0, false);
+    assert.equal(m.slots[1].q.key, 'other ' + was); m.took(1, false); // two picks later, in a rock of the same size
+    for (let i = 0; i < 6; i++) { assert.equal(others(), 0, 'only once'); m.took(i % 3, false); }
+  }
+  for (let seed = 1; seed < 40; seed++) { // two missed in rocks of the same size: the second has its go before the first turns round
+    const m = mine(seed, { related }), at = () => m.slots[1].q, first = at().key; m.missed(1); const second = at().key; m.missed(1); if (first === second) continue;
+    m.took(0, false); assert.equal(at().key, first); m.took(1, true); assert.equal(at().key, second);
+    m.took(0, false); m.took(0, false); assert.equal(at().key, second, 'it waits'); m.took(1, true); assert.equal(at().key, 'other ' + first);
+  }
+  const plain = mine(9); plain.missed(1); for (let i = 0; i < 12; i++) { plain.took(i % 3, false); assert.ok(!plain.slots.some((x) => x.q.related)); } // the timed mine asks for none
+});
+
 test('mine: half the cabinet at most on the first visit, then one new stone a visit until it is full', () => {
   for (let s = 1; s <= 60; s++) {
     const have = {}; let visits = 0;
