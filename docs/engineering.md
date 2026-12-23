@@ -1,0 +1,40 @@
+# Engineering and verification
+
+Record actual working commands when a stack is selected. Mark unused rows inapplicable.
+
+| Task | Command and directory | Expected result |
+| --- | --- | --- |
+| Install | `npm install` | Only needed to change the 3D scene |
+| Build the 3D scene | `npm run build` after editing `src/scene3d/` | Writes `src/scene3d-bundle.js`. Do not edit that file by hand |
+| Record the story voices | After changing words in `src/story.js`: see the top of `scripts/record-voices.mjs` | New files in `src/voices`; delete the old one. `npm test` fails until they match |
+| Run locally | Open `index.html`, or `npm start` | Game at http://localhost:4180 |
+| Unit tests | `npm test` | 39 pass. Every topic and stage is sampled and equations are recalculated independently |
+| Type checks and lint | None set up | |
+| End-to-end check | Manual or scripted play. Add `?debug` to expose `window.__run()` and `window.__coal()`, `?flat` for the 2D scene | `__scene.setDetail(0..3)` forces a detail level, `__scene.detail` reports it. Look at levels 0 to 3 after changing shaders |
+| Gem mine | Rules in `src/gems.js`, stones in `src/scene3d/gem.js`, cave, rocks and cart in `src/scene3d/mine.js` | Rebuild after changing the last two. `window.__coal()` also returns the cart game |
+| Folder to upload | `npm run site` | Writes `site/` with only the files the game needs. Run it again after every change. Do not upload the project folder: it has private notes |
+| Put online | `npm run site`, then `netlify deploy --no-build --dir site --site 5eba37b7-9052-4194-8806-69fccb5fbb0d` | Only when Burak asks. The tool adds a `netlify.toml` with this computer's folder path, so this makes a private draft only. Then publish the same files with `netlify api createSiteDeploy` (file list with SHA-1, without that file) and delete the draft. Check with `netlify api listSiteFiles` |
+| Front page pictures | Screenshots of the game in `src/img`. Take them again if the scene changes | |
+| Reset progress | Engine shed, Clear all progress | |
+
+## Proportionate review
+
+| Risk | Examples | Evidence |
+| --- | --- | --- |
+| Small | Copy, spacing, isolated defect | Focused test or visual check and normal CI |
+| Workflow | Multi-step behaviour, shared state, new feature | Regression tests, journey trial and independent review |
+| High | Permissions, identity, deletion, sensitive data, payments, model actions | Workflow checks plus security review, negative cases and recovery plan |
+
+Classify by consequences. A one-line permission edit can be high risk. Use one review pass and recheck affected fixes. Reopen review if new evidence warrants it.
+
+## Implementation
+
+- Reproduce failures before fixing. Test behaviour at the narrowest useful boundary. Keep critical end-to-end journeys covered.
+- Use server-side authorisation where applicable. Scope data by user and workspace. Validate untrusted inputs and external outputs. Protect against duplicate submission and stale overwrites.
+- Separate development fixtures from real accounts. Keep configuration values out of version control. Add stack-specific ignores before creating secrets or generated files.
+- For AI work, define allowed inputs, permitted actions, approval gates, cost ceilings and behaviour on failure. Track latency and quality on representative cases.
+- Verify setup from a clean copy when practical. Keep dependencies and build steps minimal. Never claim an unrun check passed.
+
+## Change report
+
+Summarise customer impact, scope, checks, review findings addressed or deferred, known gaps and how to reverse the change. Link evidence and relevant decisions.

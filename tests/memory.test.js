@@ -1,0 +1,128 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Q = require('../src/questions.js');
+const M = require('../src/memory.js');
+
+function rng(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
+const n = (id) => Q.STATIONS.find((s) => s.id === id).n;
+const times = (a, b) => ({ text: `${a} × ${b} = □`, answer: a * b, station: n('t348'), stage: 1 });
+const answer = (know, question, ok, day, extra = {}) => M.record(know, { question, ok, secs: 2, pace: 5, day, ...extra });
+const daily = (know, day, more = {}) => M.createDaily(know, { day, year: 2, ladder: Q.createLadder(36), ...more }, rng(day + 1));
+
+test('keys: turned-round facts are one, division stays apart, the rest are skills', () => {
+  assert.equal(M.keyOf(times(8, 7)), M.keyOf(times(7, 8)));
+  const div = (text, a) => M.keyOf({ text, answer: a, station: n('d348'), stage: 0 });
+  assert.equal(div('24 ÷ 8 = □', 3), 'd24/8');
+  assert.equal(div('□ × 8 = 24', 3), 'd24/8');
+  assert.equal(div('8 × □ = 24', 3), 'd24/8');
+  assert.equal(div('24 ÷ □ = 8', 3), 'd24/8');
+  assert.equal(M.keyOf({ text: '34 × 6 = □', answer: 204, station: n('mult'), stage: 2 }), 's:mult:2');
+});
+
+test('every question in the game can be remembered and asked again correctly', () => {
+  const r = rng(5);
+  for (const s of Q.STATIONS) for (let stage = 0; stage < 3; stage++) for (let i = 0; i < 40; i++) {
+    const q = Q.make(s, stage, r), key = M.keyOf(q), back = M.ask(key, r);
+    assert.ok(Q.isRight(back, back.choices ? back.answer : String(back.answer)), key);
+    assert.equal(M.keyOf(back), key);
+    assert.ok(M.yearOf(key) <= 5);
+    const m = back.text.replace(/,/g, '').match(/^(\d+) ([×÷]) (\d+) = □$/);
+    if (m) assert.equal(back.answer, m[2] === '×' ? m[1] * m[3] : m[1] / m[3]);
+  }
+});
+
+test('a mistake comes back after 1, 2, 4, 8 and 16 days, then is learned', () => {
+  const know = M.fresh(), q = times(7, 8);
+  answer(know, q, false, 100);
+  assert.deepEqual(M.due(know, 100), []);
+  let day = 101;
+  for (const gap of [2, 4, 8, 16]) {
+    assert.deepEqual(M.due(know, day), ['x7x8']);
+    answer(know, q, true, day);
+    assert.deepEqual(M.due(know, day + gap - 1), []);
+    day += gap;
+  }
+  assert.deepEqual(M.due(know, day), ['x7x8']);
+  answer(know, q, true, day);
+  assert.deepEqual(M.due(know, day + 1000), []);
+  assert.equal(M.state(know.facts.x7x8), 'quick');
+});
+
+test('right again on the same day does not count as learned; a later mistake starts over', () => {
+  const know = M.fresh(), q = times(6, 8);
+  answer(know, q, false, 10);
+  answer(know, q, true, 10); answer(know, { ...q, repeat: true }, true, 10);
+  assert.equal(M.state(know.facts.x6x8), 'tricky');
+  assert.deepEqual(M.due(know, 11), ['x6x8']);
+  answer(know, q, true, 11); answer(know, q, false, 12);
+  assert.deepEqual(M.due(know, 13), ['x6x8']);
+});
+
+test('slow answers and picks from four are never called quick', () => {
+  const know = M.fresh();
+  for (let i = 0; i < 4; i++) { answer(know, times(3, 4), true, 1, { secs: 9 }); answer(know, times(3, 8), true, 1, { sure: false }); }
+  assert.equal(M.state(know.facts.x3x4), 'slow');
+  assert.equal(M.state(know.facts.x3x8), 'slow');
+});
+
+test("today's train: 24 questions, old mistakes first, then new with a tip, then a mix", () => {
+  const know = M.fresh();
+  answer(know, times(4, 7), false, 1); answer(know, times(8, 9), false, 1);
+  const d = daily(know, 2), got = [];
+  for (let i = 0; i < d.length; i++) got.push(d.next());
+  assert.equal(got.length, 24);
+  assert.deepEqual(got.slice(0, 2).map(M.keyOf).sort(), ['x4x7', 'x8x9']);
+  assert.ok(got.slice(0, 2).every((q) => q.kind === 'back'));
+  assert.ok(got.slice(8, 16).every((q) => q.kind === 'new' && q.station === n('t348')));
+  assert.deepEqual(got.map((q) => !!q.showTip).indexOf(true), 8);
+  assert.equal(got.filter((q) => q.showTip).length, 1);
+  assert.ok(got.slice(16).every((q) => q.kind === 'mix'));
+  assert.ok(got.every((q) => Q.STATIONS[q.station].year <= 2));
+});
+
+test("today's train: a miss returns three later, many old ones spill into the last leg, and it can resume", () => {
+  const know = M.fresh();
+  for (let b = 2; b <= 12; b++) answer(know, times(8, b), false, 1);
+  const d = daily(know, 2), got = [d.next()];
+  d.missed(got[0]);
+  for (let i = 1; i < 24; i++) got.push(d.next());
+  assert.equal(got[3].kind, 'again'); assert.equal(got[3].text, got[0].text);
+  assert.equal(got.filter((q) => q.kind === 'back').length, 11);
+  assert.ok(got.slice(8, 16).every((q) => q.kind === 'new'));
+  assert.equal(daily(know, 2, { from: 10 }).next().kind, 'new');
+});
+
+test("today's train works on the very first day of every year, and at the top of the last one", () => {
+  for (let year = 0; year < 6; year++) for (const rung of [year * 18, year * 18 + 17]) {
+    const d = M.createDaily(M.fresh(), { day: 1, year, ladder: Q.createLadder(rung) }, rng(rung + 3));
+    for (let i = 0; i < 24; i++) { const q = d.next(); assert.ok(q.text && q.station >= 0); assert.ok(Q.STATIONS[q.station].year <= year); }
+  }
+});
+
+test('report: names the table that causes trouble and what to ask at home', () => {
+  const know = M.fresh();
+  for (const b of [6, 7, 9]) answer(know, times(8, b), false, 20);
+  answer(know, times(2, 3), true, 20); answer(know, times(2, 3), true, 20);
+  const p = M.report(know, 20, 2);
+  assert.equal(p.table, 8);
+  assert.equal(p.home.length, 3);
+  for (const h of p.home) { const [a, b] = h.text.split(' × '); assert.equal(h.answer, a * b); }
+  assert.equal(p.tomorrow, 3);
+  assert.equal(p.cell(9, 8), 'tricky'); assert.equal(p.cell(3, 2), 'quick'); assert.equal(p.cell(12, 12), 'new');
+  assert.deepEqual(p.days.at(-1), { day: 20, asked: 5, right: 2 });
+  assert.equal(M.report(M.fresh(), 20, 2).played, false);
+});
+
+test('days follow the local calendar and old history is dropped', () => {
+  assert.equal(M.dayOf(new Date(2026, 11, 23, 0, 1)) - M.dayOf(new Date(2026, 11, 22, 23, 59)), 1);
+  assert.equal(M.dayOf(new Date(2026, 2, 30, 0, 30)) - M.dayOf(new Date(2026, 2, 28, 23, 30)), 2); // the clocks go forward
+  const know = M.fresh();
+  answer(know, times(3, 4), true, 1); answer(know, times(3, 4), true, 100);
+  assert.deepEqual(Object.keys(know.days), ['100']);
+});
+
+test('report: one quick right answer is not listed as something to work on', () => {
+  const know = M.fresh();
+  answer(know, times(3, 8), true, 5); answer(know, times(4, 8), true, 5, { secs: 12 });
+  assert.deepEqual(M.report(know, 5, 2).home.map((h) => h.text), ['4 × 8']);
+});
