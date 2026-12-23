@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Code review on every pull request. Free for public repositories.
+language: tr
+reviews:
+  profile: chill
+  poem: false
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: true
+  path_filters:
+    - "!src/scene3d-bundle.js" # built from src/scene3d
+    - "!src/voices/**"
+    - "!src/fonts/**"
+    - "!src/img/**"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        A maths game for children aged 7 to 9 in England (Years 3 and 4 first). Report real faults, not style.
+        Never let a child's name, other personal details, keys or private notes into this public repository.
+    - path: "src/**"
+      instructions: |
+        The game must open by double-clicking index.html: plain scripts, no ES modules, no requests to other sites, nothing collected.
+        Progress lives in localStorage. Older saves must keep working and nothing a child has earned may be lost.
+        Words for children are simple British English. A tip may be shown before the answer, so it must not give it away.
+    - path: "src/questions.js"
+      instructions: |
+        Check that every question has one right answer, that tips are true for every question they can appear with,
+        and that the content fits the National Curriculum in England for the year it is in.
+    - path: "tests/**"
+      instructions: |
+        Tests must not be weakened to make a change pass.

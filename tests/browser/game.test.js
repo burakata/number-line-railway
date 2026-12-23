@@ -1,5 +1,6 @@
 /* Plays the real game in the Chrome or Edge already on this computer, opened from the file as a child would.
-   Mostly with the flat scene (?flat), which is quick to draw. Run with: npm run test:browser */
+   Mostly with the flat scene (?flat), which is quick to draw. Run with: npm run test:browser
+   GitHub's machines have no graphics card, so there the 3D scene is drawn by the processor. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -10,7 +11,7 @@ const GAME = pathToFileURL(path.join(__dirname, '../../index.html')).href;
 const n = (id) => require('../../src/questions.js').STATIONS.find((s) => s.id === id).n;
 let browser;
 before(async () => {
-  for (const channel of ['chrome', 'msedge']) { try { browser = await chromium.launch({ channel }); return; } catch { /* try the other one */ } }
+  for (const channel of ['chrome', 'msedge']) { try { browser = await chromium.launch({ channel, args: process.env.CI ? ['--enable-unsafe-swiftshader'] : [] }); return; } catch { /* try the other one */ } }
   throw new Error('These tests need Chrome or Edge on this computer.');
 });
 after(() => browser && browser.close());

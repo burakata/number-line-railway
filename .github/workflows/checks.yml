@@ -1,0 +1,63 @@
+# Runs on every pull request and again once it is on main. The three job names are required before a merge.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: Maths and game rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm test # needs nothing installed
+
+  browser:
+    name: Play in the browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:browser # uses the Chrome that is already on the machine
+
+  build:
+    name: Built files are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: The 3D scene in the game matches its source
+        run: |
+          npm run build
+          git diff --exit-code --stat -- src/scene3d-bundle.js || { echo "::error::Run npm run build and commit src/scene3d-bundle.js"; exit 1; }
+      - name: Only the game goes into the folder to upload
+        run: |
+          npm run site
+          extra=$(find site -type f | grep -vE '^site/(index\.html|_headers|src/[^/]+\.(js|css)|src/(fonts|voices|img)/[^/]+\.(woff2|mp3|jpg|txt))$' || true)
+          [ -z "$extra" ] || { echo "::error::Unexpected files: $extra"; exit 1; }

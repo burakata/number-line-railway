@@ -11,9 +11,12 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Unit tests | `npm test` | 51 pass. Every topic and stage is sampled and equations are recalculated independently |
 | Browser tests | `npm run test:browser` | 19 pass in about 50 seconds. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
 | Type checks and lint | None set up | |
+| On every pull request | `.github/workflows` | Checks: `npm test`, the browser tests, built files match their source. Security: CodeQL and `npm audit`, also every Monday. These must be green before a merge |
+| Code review | CodeRabbit, settings in `.coderabbit.yaml` | Comments in Turkish. A repository with under 10 stars may need the comment `@coderabbitai review` |
+| Trial play by IronBee | `.github/workflows/ironbee.yml`, secret `IRONBEE_API_KEY` | Once per pull request, at most 12 minutes, to stay inside 100 free credits a month. Again: Actions, IronBee, Run workflow, choose the branch. Not required for a merge |
 | End-to-end check | Manual or scripted play. Add `?debug` to expose `window.__run()` and `window.__coal()`, `?flat` for the 2D scene | `__scene.setDetail(0..3)` forces a detail level, `__scene.detail` reports it. Look at levels 0 to 3 after changing shaders |
 | Gem mine | Rules in `src/gems.js`, stones in `src/scene3d/gem.js`, cave, rocks and cart in `src/scene3d/mine.js` | Rebuild after changing the last two. `window.__coal()` also returns the cart game |
-| Folder to upload | `npm run site` | Writes `site/` with only the files the game needs. Run it again after every change. Do not upload the project folder: it has private notes |
+| Folder to upload | `npm run site` | Writes `site/` with only the files the game needs. Run it again after every change. Do not upload the project folder |
 | Put online | `npm run site`, then `netlify deploy --no-build --dir site --site 5eba37b7-9052-4194-8806-69fccb5fbb0d` | Only when Burak asks. The tool adds a `netlify.toml` with this computer's folder path, so this makes a private draft only. Then publish the same files with `netlify api createSiteDeploy` (file list with SHA-1, without that file) and delete the draft. Check with `netlify api listSiteFiles` |
 | Front page pictures | Screenshots of the game in `src/img`. Take them again if the scene changes | |
 | Reset progress | Engine shed, Clear all progress | |

@@ -52,7 +52,7 @@
 | Yeni madenler, müze, günlük taş görevi | Şimdilik hayır | Çocuk vitrini doldurunca |
 | Bridge Builder, Dispatcher, Tycoon, Ticket Office, Family Challenge | Şimdilik hayır | Önce Goods Yard |
 | Find the Mistake | Sonra | Küçük iş, açıklamalar bitince kolaylaşır |
-| Önizleme yayınları, dallar, onay akışı | Şimdilik hayır | Tek kişi ve tek site için ağır |
+| Önizleme yayınları, dallar, onay akışı | Kısmen | Burak'ın kararıyla her iş GitHub'da PR olarak açılıyor. Önizleme yayını yok |
 
 ## Sıra
 
