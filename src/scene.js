@@ -356,12 +356,12 @@
   }
 
   // A still picture of one train, for the shed.
-  function portrait(canvas, t) {
+  function portrait(canvas, t, cars = 3) {
     const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth || 200, h = canvas.clientHeight || 70;
     canvas.width = w * dpr; canvas.height = h * dpr;
     const c = canvas.getContext('2d'), s = (h * dpr) / 76;
     c.scale(s, s); c.translate((w * dpr) / s - 10, 70);
-    train(c, t, 0, false, 3);
+    train(c, t, 0, false, cars);
   }
 
   window.Scene = { create, portrait, gem: gemPicture, TRAINS };
