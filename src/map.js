@@ -1,6 +1,6 @@
 /* The choosing page: the map of one line, and under it whatever a child can do next.
    look() gives it the child's real progress each time it draws. Buttons that start something carry data-mode,
-   data-station, data-lesson, data-year or data-act, which game.js listens for. The rest only move about this page. */
+   data-station, data-lesson, data-year or data-act, which src/game/input.js listens for. The rest only move about this page. */
 (function (root) {
   'use strict';
 
@@ -147,7 +147,7 @@
     }
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || view === 'choices' || !page || !page.isConnected || document.querySelector('dialog[open]')) return;
-      e.stopImmediatePropagation(); back(); // one step only: game.js listens for Escape in the mine
+      e.stopImmediatePropagation(); back(); // one step only: input.js listens for Escape in the mine
     });
 
     // again: draw the same view once more, after something outside it has changed

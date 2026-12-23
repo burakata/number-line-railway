@@ -8,7 +8,7 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Build the 3D scene | `npm run build` after editing `src/scene3d/` | Writes `src/scene3d-bundle.js`. Do not edit that file by hand |
 | Record the story voices | After changing words in `src/story.js`: see the top of `scripts/record-voices.mjs` | New files in `src/voices`; delete the old one. `npm test` fails until they match |
 | Run locally | Open `index.html`, or `npm start` | Game at http://localhost:4180 |
-| Unit tests | `npm test` | 64 pass. Every topic and stage is sampled and equations are recalculated independently |
+| Unit tests | `npm test` | 65 pass. Every topic and stage is sampled and equations are recalculated independently |
 | Browser tests | `npm run test:browser` | 42 pass in about 110 seconds. The 3D test runs after the others: without a graphics card it slows every page of the same browser. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
 | Type checks and lint | None set up | |
 | On every pull request | `.github/workflows` | Checks: `npm test`, the browser tests, built files match their source. Security: CodeQL and `npm audit`, also every Monday. These must be green before a merge |
@@ -21,7 +21,8 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Front page pictures | Screenshots of the game in `src/img`. Take them again if the scene changes | |
 | Reset progress | Engine shed, Clear all progress | |
 | Tips | Written next to each question in `src/questions.js` | A tip may be shown before the answer, so it must not give it away. `npm test` checks that and that its sums are true |
-| The map | `src/map.js` and `src/map.css`. `look()` in `src/game.js` gives it the child's progress each time it draws | A new station needs a sign and an example question there. `npm test` checks that every station has both |
+| The game itself | `src/game/`, 18 plain scripts that `index.html` loads in order: `shared` (page, scene, `state`), `progress`, `sound`, `draw`, `modes`, `front`, `tale`, `home`, `board`, `run`, `bonus`, `cabinet`, `results`, `grown-ups`, `show-me`, `dialogs`, `input`, `start` | Each part adds its functions to `Game`. It takes names from earlier parts at its top and calls later ones as `Game.name()`. `state.save`, `state.run` and `state.bonus` are the only things that change hands. Never name a variable `state` in a part that uses it. `npm test` checks that every name is there |
+| The map | `src/map.js` and `src/map.css`. `look()` in `src/game/home.js` gives it the child's progress each time it draws | A new station needs a sign and an example question there. `npm test` checks that every station has both |
 | After a mistake | `src/explain.js`: `explain(question)` gives words and one picture for Years 3 and 4, `LESSONS` holds Show me, `DRAW` the pictures | It uses only the numbers of the question and never guesses what the child did wrong. A new topic needs an explanation that is true for every question of it |
 
 ## Proportionate review
