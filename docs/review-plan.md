@@ -1,6 +1,6 @@
 # Dış inceleme: ne yapalım, ne yapmayalım
 
-23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **Burak 1. adımı onayladı, aynı gün bu bilgisayarda yapıldı. Site henüz eski sürümde. 2-5. adımlar öneridir.**
+23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **Burak 1. adımı onayladı, aynı gün yapıldı ve siteye yüklendi. 2-5. adımlar öneridir.**
 
 ## Somut hatalar
 
