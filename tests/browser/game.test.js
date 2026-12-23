@@ -29,11 +29,14 @@ async function open(t, { save = {}, size = [1280, 800], flat = true, wait = 8000
   const G = {
     page,
     home: async () => { await page.goto(`${GAME}?debug${flat ? '&flat' : ''}`); await page.click('.hero [data-act=play]'); },
-    play: async (mode, topic) => {
-      if (topic !== undefined) await page.click(`[data-topic="${topic}"]`);
-      await page.locator(`.board [data-mode=${mode === 'dig' ? 'mine' : mode}]:visible`).first().click();
-      if (mode === 'mine' || mode === 'dig') { await page.click(`.dig [data-mode=${mode}]`); return G.phase('pick'); }
-      return G.phase('ask');
+    play: async (mode, topic) => { // from the map, by the buttons a child would tap. A topic: practice on its station, or a game with only that one ticked
+      const dig = mode === 'mine' || mode === 'dig', tick = async (way) => { if (topic === undefined) return; await page.click(way); await page.click(`[data-stop="${topic}"]`); await page.click('[data-use]'); };
+      if (mode === 'daily') await page.click('.today');
+      else if (dig) { await page.click('.posters [data-mode=mine]'); await tick('.dig [data-act=mix]'); await page.click(`.dig [data-mode=${mode}]`); }
+      else if (mode === 'practice' && topic !== undefined) { await page.click(`[data-stop="${topic}"]`); await page.click('.station [data-station]'); }
+      else if (mode === 'practice') { await page.click('[data-mix=practice]'); await page.click('.mix [data-mode=practice]'); }
+      else { await page.click('[data-open=games]'); await tick('[data-mix=games]'); await page.click(`.games [data-mode=${mode}]`); }
+      return G.phase(dig ? 'pick' : 'ask');
     },
     phase: (p, asked = 0) => page.waitForFunction(([p, asked]) => __run() && __run().phase === p && (!asked || __run().asked === asked), [p, asked]),
     run: (fn, arg) => page.evaluate(fn, arg),
@@ -50,7 +53,10 @@ async function open(t, { save = {}, size = [1280, 800], flat = true, wait = 8000
       }
       return q.text + (q.visual ? JSON.stringify(q.visual) : '');
     }, right),
-    leave: async () => { await page.click('#pauseButton'); await page.click('#leave'); await page.waitForSelector('.board [data-mode=express]'); },
+    leave: async () => { await page.click('#pauseButton'); await page.click('#leave'); await page.waitForSelector('.posters'); },
+    // A whole practice set, with this many right
+    set: async (right) => { for (let i = 1; i <= 10; i++) { await G.phase('ask', i); await G.answer(i <= right); if (i > right) await G.next(); } return G.results(); },
+    focus: () => page.evaluate(() => { const b = document.activeElement; return b.dataset.stop || b.dataset.open || b.dataset.mix || b.dataset.act || b.dataset.mode || b.className || b.tagName; }),
     next: () => page.waitForSelector('.note .go').then(() => page.waitForTimeout(550)).then(() => page.click('.note .go')),
     results: async () => { // past anything a person at a station has to say
       for (let i = 0; i < 60 && !(await page.$('#resultTitle')); i++) { await page.evaluate(() => { const b = [...document.querySelectorAll('.tale button')].pop(); if (b) b.click(); }); await page.waitForTimeout(150); }
@@ -69,7 +75,7 @@ test('in the browser', together, async (t) => {
     const missed = await G.answer(false); await G.next();
     await G.phase('ask', 2); await G.answer(); await G.phase('ask', 3);
     const third = await G.text(); await G.leave();
-    assert.match(await G.page.innerText('.board'), /Waiting at question 3 of 24/);
+    assert.match(await G.page.innerText('.today'), /Waiting at question 3 of 24/);
     await G.play('daily'); assert.equal(await G.text(), third, 'the same question is waiting');
     for (let i = 3; i <= 24; i++) { await G.phase('ask', i); const q = await G.answer(); if (i === 4) assert.equal(q, missed, 'the missed one comes back three later'); }
     const end = await G.results();
@@ -90,8 +96,8 @@ test('in the browser', together, async (t) => {
     const G = await open(t); await G.play('daily');
     const saved = await G.saved(); Object.assign(saved.daily, { at: 24, right: 24 }); saved.daily.train.at = 24; saved.daily.train.held = null;
     await G.run((s) => localStorage.setItem('number-line-v1', s), JSON.stringify(saved));
-    await G.home(); assert.match(await G.page.innerText('.board'), /Bring it in/);
-    await G.page.locator('[data-mode=daily]:visible').first().click();
+    await G.home(); assert.match(await G.page.innerText('.today'), /Bring it in/);
+    await G.page.click('.today');
     assert.match(await G.results(), /24 of 24/); assert.ok((await G.saved()).miles >= 100);
   });
 
@@ -181,7 +187,7 @@ test('in the browser', together, async (t) => {
           if (d.scrollHeight > d.clientHeight || all.some((r) => !r.width || r.top < 0 || r.bottom > h || r.left < 0 || r.right > w)) out.push(`${s.id}, step ${step}`);
           if (step < 3) d.querySelector('[data-step]').click();
         }
-        d.close(); await new Promise((done) => setTimeout(done, 20)); // the run goes on once it has closed
+        await new Promise((done) => { d.addEventListener('close', () => setTimeout(done), { once: true }); d.close(); }); // the run goes on once it has closed
       }
       performance.now = now; return out;
     }, size), []);
@@ -226,15 +232,114 @@ test('in the browser', together, async (t) => {
     assert.match(await G.page.innerText('.note'), /Next question/); await G.next(); await G.phase('ask', 2); await G.answer(); await G.phase('ask', 3);
   });
 
-  t.test('Show me before trying a topic: follows the topic tapped last, then Try it is practice on it', async (t) => {
-    const G = await open(t), b = G.page.locator('#showMe'); assert.equal(await b.innerText(), 'Show me: 3, 4 and 8 times tables');
-    await G.page.click(`[data-topic="${n('frac3')}"]`); assert.equal(await b.innerText(), 'Show me: Fractions');
-    await G.page.click(`[data-topic="${n('time')}"]`); assert.equal(await b.innerText(), 'Show me: Tell the time');
-    await b.click(); await G.page.click('#lesson [data-other]'); assert.equal(await G.run(() => document.querySelector('#lesson').open), false, 'left at once');
+  t.test('Show me before trying a topic: each station shows its own, then Try it is practice on it', async (t) => {
+    const pick = [n('time'), n('frac3')], G = await open(t, { save: { pick: { 2: pick }, know: Memory.fresh() } }), b = G.page.locator('.station [data-lesson]'), title = () => G.page.innerText('#lessonTitle');
+    for (const [id, name] of [['t348', '3, 4 and 8 times tables'], ['frac3', 'Fractions'], ['time', 'Tell the time']]) {
+      await G.page.click(`[data-stop="${n(id)}"]`); await b.click(); assert.equal(await title(), `Show me: ${name}`);
+      await G.page.click('#lesson [data-other]'); assert.equal(await G.run(() => document.querySelector('#lesson').open), false, 'left at once');
+    }
+    await b.click(); await G.page.keyboard.press('Escape'); assert.equal(await b.isVisible(), true, 'Escape closes the example, not the station');
     await b.click(); for (let i = 0; i < 3; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
     await G.phase('ask', 1); assert.deepEqual(await G.run(() => [__run().mode, __run().topics]), ['practice', [n('time')]]);
-    const s = await G.saved(); assert.deepEqual(s.know.days, {}, 'nothing counted'); assert.deepEqual(s.pick[2], [n('time'), n('frac3')], 'the choice is still there');
-    await G.leave(); await G.page.click('[data-year="4"]'); assert.equal(await b.isVisible(), false, 'Year 5 has none yet');
+    const s = await G.saved(); assert.deepEqual(s.know.days, {}, 'nothing counted'); assert.deepEqual(s.pick[2], pick, 'the choice is still there');
+    assert.match(await G.set(8), /You lit up Clockhouse Wood!/, 'Try it lights the station too');
+    await G.page.click('[data-act=home]'); await G.page.click('[data-open=years]'); await G.page.click('[data-year="4"]');
+    for (let i = 24; i < 30; i++) { await G.page.click(`[data-stop="${i}"]`); assert.equal(await b.count(), 0, 'Year 5 has none yet'); }
+  });
+
+  t.test('map: a new child sees six dark stations and the train at the first; every other page is one tap away and comes back', async (t) => {
+    const G = await open(t);
+    assert.deepEqual(await G.page.locator('.stop .sr').allTextContents(), [', dark, your train is here. ', ...Array(5).fill(', dark. ')]);
+    assert.match(await G.page.innerText('.head'), /Forest Line\s+No lights yet/); assert.match(await G.page.innerText('.today'), /to Owlbury\. 24 questions, no clock/); assert.equal(await G.page.locator('.flag').count(), 0);
+    await G.page.click('#shedButton'); await G.page.click('#shed [data-close]');
+    await G.page.click('#soundButton'); assert.equal((await G.saved()).sound, true); await G.page.click('#soundButton');
+    await G.page.click('.foot [data-act=report]'); assert.match(await G.page.innerText('#resultTitle'), /Nothing to show yet/); await G.page.click('[data-act=home]');
+    await G.page.click('#aboutButton'); assert.equal(await G.page.locator('.hero').count(), 1); await G.page.click('.hero [data-act=play]');
+    await G.page.setViewportSize({ width: 390, height: 844 }); await G.page.click('.foot [data-act=front]'); assert.equal(await G.page.locator('.hero').count(), 1, 'on a phone too');
+  });
+
+  t.test("map: each station shows its real state, and needs practice exactly when the grown-ups' page says needs help", async (t) => {
+    const know = Memory.fresh(), day = Memory.dayOf(); for (let i = 2; i < 8; i++) { Memory.record(know, { question: { text: `${i * 8} ÷ 8 = □`, answer: i, station: n('d348'), stage: 1 }, ok: i > 5, secs: 3, pace: 5, day }); Memory.record(know, { question: { text: `${i * 10} + □ = 100`, answer: 100 - i * 10, station: n('bonds100'), stage: 1 }, ok: true, secs: 3, pace: 5, day }); }
+    const G = await open(t, { save: { know, open: { t348: true, d348: true }, here: { 2: n('bonds100') * 3 }, stamps: { d348: 5, bonds100: 7 }, train: 'bluebell' } });
+    assert.deepEqual(await G.page.locator('.stop .sr').allTextContents(), [', lit. ', ', lit. ', ', dark, your train is here. ', ', dark. ', ', dark. ', ', dark. ']);
+    assert.match(await G.page.innerText('.head'), /2 of 6 stations lit/); assert.equal(await G.page.locator('.stops li:nth-child(3) .engine').count(), 1);
+    const flagged = await G.run(() => [...document.querySelectorAll('.stop:has(.flag) b')].map((b) => b.textContent)); assert.deepEqual(flagged, ['Divide by 3, 4 and 8']);
+    const says = async (id) => { await G.page.click(`[data-stop="${n(id)}"]`); return G.page.innerText('.station .about'); };
+    assert.match(await says('t348'), /Owlbury[^]*Hattie says/); assert.match(await says('d348'), /Needs practice[^]*Best so far: 5 out of 10/); assert.match(await says('bonds100'), /Your train is here\. Best so far: 7 out of 10\. Get 8 to light it/); assert.match(await says('three'), /Still dark[^]*8 out of 10/);
+    await G.page.click('.foot [data-act=report]'); assert.deepEqual(await G.run(() => [...document.querySelectorAll('.states li')].filter((li) => /Needs help/.test(li.textContent)).map((li) => li.firstChild.textContent)), flagged);
+  });
+
+  t.test('practice on one station: 8 out of 10 lights it and moves the train on, 7 does not', async (t) => {
+    const G = await open(t), id = n('t348'); await G.play('practice', id);
+    const seven = await G.set(7); assert.match(seven, /7 out of 10/); assert.match(seven, /To light Owlbury 8 out of 10/); assert.deepEqual((await G.saved()).open, {});
+    await G.page.click('[data-act=home]'); assert.equal(await G.page.locator('.lit').count(), 0); await G.play('practice', id);
+    await G.phase('ask', 1); for (let i = 1; i <= 10; i++) { await G.phase('ask', i); await G.answer(i < 9); if (i > 8) await G.next(); }
+    await G.page.waitForSelector('.tale'); assert.match(await G.page.innerText('.tale'), /Hattie/, 'the person at the station comes out');
+    const eight = await G.results(); assert.match(eight, /8 out of 10/); assert.match(eight, /You lit up Owlbury!/); assert.deepEqual((await G.saved()).open, { t348: true });
+    await G.page.click('[data-act=home]'); assert.equal(await G.page.locator('.stops li:nth-child(1) .lit').count(), 1); assert.equal(await G.page.locator('.stops li:nth-child(2) .engine').count(), 1); assert.match(await G.page.innerText('.today'), /Sharing Oak/);
+    await G.play('practice', id); await G.set(10); assert.equal(await G.page.locator('.tale').count(), 0); // an open station has no second opening
+    assert.match(await G.page.innerText('.lead'), /You know this/);
+  });
+
+  t.test('practice on a mix opens nothing, even with every answer right, and asks only the ticked stations', async (t) => {
+    const G = await open(t), mix = [n('d348'), n('three')];
+    await G.page.click('[data-mix=practice]'); for (const m of mix) await G.page.click(`[data-stop="${m}"]`);
+    assert.match(await G.page.innerText('.mix'), /Divide by 3, 4 and 8, Three-digit numbers[^]*Practise these 2/); await G.page.click('.mix [data-mode=practice]');
+    const asked = new Set(); for (let i = 1; i <= 10; i++) { await G.phase('ask', i); asked.add(await G.run(() => __run().q.station)); await G.answer(); }
+    assert.doesNotMatch(await G.results(), /lit up/); assert.deepEqual([...asked].sort((a, b) => a - b), mix); assert.deepEqual((await G.saved()).open, {});
+    await G.page.click('[data-act=home]'); await G.page.click('[data-mix=practice]'); await G.page.click('[data-none]'); assert.deepEqual((await G.saved()).pick[2], []); assert.match(await G.page.innerText('.mix .go'), /all 6/);
+    await G.page.click('.mix [data-mode=practice]'); await G.phase('ask', 1); assert.deepEqual(await G.run(() => __run().topics), [12, 13, 14, 15, 16, 17], 'none ticked is the whole line');
+  });
+
+  t.test('stations chosen for a fast game are the only ones asked, there and in the mine', async (t) => {
+    const G = await open(t), mix = [n('bonds100'), n('three')];
+    await G.page.click('[data-open=games]'); assert.match(await G.page.innerText('.board'), /whole line/); await G.page.click('[data-mix=games]'); for (const m of mix) await G.page.click(`[data-stop="${m}"]`);
+    await G.page.click('[data-use]'); assert.match(await G.page.innerText('.board'), /Questions from Make 100 and Three-digit numbers/); await G.page.click('.games [data-mode=express]');
+    for (let i = 1; i <= 8; i++) { await G.phase('ask', i); assert.ok(mix.includes(await G.run(() => __run().q.station))); await G.answer(); }
+    await G.leave(); await G.page.click('.posters [data-mode=mine]'); assert.match(await G.page.innerText('.dig'), /your 2 stations/); await G.page.click('.dig [data-mode=mine]'); await G.phase('pick');
+    assert.ok(await G.run((mix) => __run().mine.slots.every((x) => mix.includes(x.q.station)), mix));
+  });
+
+  t.test('years: another line keeps its own stations and choices, and the first year is still there on the way back', async (t) => {
+    const G = await open(t, { save: { open: { t348: true, t679: true, t1112: true }, here: { 3: 60 }, pick: { 2: [n('time')], 3: [n('round')] } } });
+    const year = async (y) => { await G.page.click('[data-open=years]'); await G.page.click(`.yearlist [data-year="${y}"]`); return [await G.page.innerText('#lineName'), await G.page.locator('.lit').count(), await G.run(() => document.querySelector('.engine').parentElement.querySelector('b').textContent), await G.focus()]; };
+    assert.deepEqual(await year(3), ['Town Line', 2, 'Division facts', 'years']); await G.page.click('[data-open=games]'); assert.match(await G.page.innerText('.board'), /Rounding[^]*2 to 12/);
+    assert.deepEqual(await year(2), ['Forest Line', 1, '3, 4 and 8 times tables', 'years']); await G.page.click('[data-open=games]'); assert.match(await G.page.innerText('.board'), /Tell the time/); assert.equal((await G.saved()).year, 2);
+  });
+
+  t.test('map by keyboard: Enter goes in, Escape and Back go one step out, to the button that led there', async (t) => {
+    const G = await open(t), key = (k) => G.page.keyboard.press(k), to = async (s) => { for (let i = 0; i < 40 && !(await G.page.evaluate((s) => document.activeElement.matches(s), s)); i++) await key('Tab'); assert.ok(await G.page.evaluate((s) => document.activeElement.matches(s), s), `Tab reaches ${s}`); };
+    for (const [s, name] of [['.year', 'years'], ['[data-stop="13"]', '13'], ['[data-mix=practice]', 'practice'], ['[data-open=games]', 'games']]) {
+      await to(s); await key('Enter'); assert.equal(await G.run(() => document.activeElement.tagName), 'H2'); await key('Escape'); assert.equal(await G.focus(), name); await key('Enter'); await to('[data-back]'); await key('Enter'); assert.equal(await G.focus(), name);
+    }
+    await key('Enter'); await to('[data-mix=games]'); await key('Enter'); await to('[data-stop="14"]'); await key('Space'); assert.equal(await G.run(() => document.activeElement.getAttribute('aria-pressed')), 'true');
+    await key('Escape'); assert.equal(await G.focus(), 'games'); assert.equal(await G.page.locator('.board').count(), 1, 'one step only'); await key('Escape'); assert.equal(await G.page.locator('.posters').count(), 1);
+    await to('.posters [data-mode=mine]'); await key('Enter'); await to('[data-act=mix]'); await key('Enter'); await key('Escape'); assert.equal(await G.focus(), 'mix'); await key('Escape'); assert.equal(await G.focus(), 'mine');
+    await to('[data-stop="14"]'); await key('Enter'); await to('[data-station]'); await key('Enter'); await G.phase('ask', 1); assert.deepEqual(await G.run(() => __run().topics), [14]);
+  });
+
+  for (const size of [[568, 320], [320, 568], [390, 844], [768, 1024], [1280, 800]]) t.test(`the map and everything under it fits on a ${size.join(' by ')} screen`, async (t) => {
+    const scrolls = size[0] === 320, ids = require('../../src/questions.js').STATIONS.map((s) => s.id);
+    const G = await open(t, { size, save: { year: 0, miles: 11400, open: Object.fromEntries(ids.filter((_, i) => i % 2).map((id) => [id, true])), stamps: Object.fromEntries(ids.map((id) => [id, 7])), here: Object.fromEntries([0, 1, 2, 3, 4, 5].map((y) => [y, y * 18 + 3 * y])) } });
+    await G.run(() => document.fonts.ready.then(() => true));
+    assert.deepEqual(await G.run((scrolls) => {
+      const out = [], page = document.documentElement, click = (s) => document.querySelector(s).click();
+      const look = (name) => {
+        if (page.scrollWidth > innerWidth || !scrolls && page.scrollHeight > innerHeight) out.push(`${name}: page ${page.scrollWidth} by ${page.scrollHeight}`);
+        const all = [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.closest('dialog')).map((b) => [b, b.getBoundingClientRect()]);
+        all.forEach(([b, r], i) => {
+          if (r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth + 0.5) out.push(`${name}: ${b.textContent} is ${Math.round(r.width)} by ${Math.round(r.height)}`);
+          for (const [c, q] of all.slice(i + 1)) if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) out.push(`${name}: ${b.textContent} touches ${c.textContent}`);
+        });
+        for (const x of document.querySelectorAll('.desk .sign, .board, .poster, .desk button')) if (x.getClientRects().length && !x.matches('.today') && (x.scrollHeight > x.clientHeight + 2 || x.scrollWidth > x.clientWidth + 2)) out.push(`${name}: ${x.className} is too full`);
+      };
+      for (let y = 0; y < 6; y++) {
+        click('[data-open=years]'); look('years'); click(`.yearlist [data-year="${y}"]`); look(`Year ${y + 1}`);
+        for (let i = y * 6; i < y * 6 + 6; i++) { click(`[data-stop="${i}"]`); look(`station ${i}`); }
+        click('[data-back]'); click('[data-open=games]'); look('games'); click('[data-mix=games]'); for (let i = y * 6; i < y * 6 + 3; i++) click(`[data-stop="${i}"]`); look('mix'); click('[data-back]'); click('[data-back]');
+      }
+      return out;
+    }, scrolls), []);
   });
 
   t.test("today's train: a missed fact put right comes back in another form, also after a break, and Try it lets the train wait", async (t) => {
@@ -248,7 +353,7 @@ test('in the browser', together, async (t) => {
     for (let i = 0; i < 2; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
     assert.match(await G.page.innerText('#lesson .after'), /Today's train will wait for you/); await G.page.click('#lesson [data-other]');
     await G.phase('ask', 1); assert.equal(await G.run(() => __run().mode), 'practice'); await G.leave();
-    assert.match(await G.page.innerText('.board'), /Waiting at question 8 of 24/); await G.play('daily'); assert.deepEqual(await G.run(() => [__run().asked, __run().right]), [8, 5]);
+    assert.match(await G.page.innerText('.today'), /Waiting at question 8 of 24/); await G.play('daily'); assert.deepEqual(await G.run(() => [__run().asked, __run().right]), [8, 5]);
   });
 
   t.test('mine: a mistake is explained there too, and the other form of the fact is no shining stone', async (t) => {

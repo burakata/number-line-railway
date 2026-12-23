@@ -5,13 +5,13 @@
   const $ = (id) => document.getElementById(id);
   const main = $('main'), body = document.body, hud = document.querySelector('.hud');
   const { LINES, STOPS } = Story;
-  const { scene, portrait, drawGem } = openScene();
+  const { scene, portrait, drawGem, warm } = openScene();
   const TOP_MPH = 186;
 
   // The model railway needs WebGL. Without it, or with ?flat in the address, use the drawn one.
   function openScene() {
     if (window.Scene3D && !/[?&]flat\b/.test(location.search)) {
-      try { return { scene: Scene3D.create($('scene'), Scene.TRAINS), portrait: Scene3D.portrait, drawGem: Scene3D.gem }; } catch (e) {
+      try { return { scene: Scene3D.create($('scene'), Scene.TRAINS), portrait: Scene3D.portrait, drawGem: Scene3D.gem, warm: Scene3D.warm }; } catch (e) {
         console.warn('3D scene unavailable, using the flat one.', e);
         const again = $('scene').cloneNode(); $('scene').replaceWith(again); // a canvas keeps its first kind of context
       }
@@ -154,17 +154,31 @@
 
   function dailyButton() {
     const at = dailyAt(), place = at && save.daily.place || STOPS[Math.floor(hereOf(save.year) / STAGES)].place, back = Memory.due(save.know, today(), save.year).length;
-    const trainIcon = icon('<path d="M6 34V20h12v-8h10v8h8a6 6 0 0 1 6 6v8z"/><circle cx="14" cy="38" r="5"/><circle cx="34" cy="38" r="5"/>');
-    if (dailyDone()) return `<div class="first arrived">${trainIcon}<span><strong>Today's train is in</strong>${upper(cargo())} got there safely. The next train leaves tomorrow.</span></div>`;
-    return `<button type="button" data-mode="daily" class="first">${trainIcon}<span><strong>Today's train</strong>${at >= Memory.LENGTH ? 'Every question is done. Bring it in!' : at ? `Waiting at question ${at + 1} of ${Memory.LENGTH}. Carry on?` : `Take ${cargo()} to ${place}. ${Memory.LENGTH} questions, no clock.${back ? ` ${back === 1 ? 'One old mistake is' : back + ' old mistakes are'} ready for another go.` : ''}`}</span></button>`;
+    const train = `<img class="long" src="${trainPicture()}" alt=""><img class="short" src="${trainPicture(0)}" alt="">`;
+    if (dailyDone()) return `<div class="today in"><strong>Today's train is in</strong><span>${upper(cargo())} got there safely. The next train leaves tomorrow.</span>${train}</div>`;
+    return `<button type="button" data-mode="daily" class="today"><strong>Today's train</strong><span>${at >= Memory.LENGTH ? 'Every question is done. Bring it in!' : at ? `Waiting at question ${at + 1} of ${Memory.LENGTH}. Carry on?` : `Take ${cargo()} to ${place}. ${Memory.LENGTH} questions, no clock.${back ? ` ${back === 1 ? 'One old mistake is' : back + ' old mistakes are'} ready for another go.` : ''}`}</span>${train}</button>`;
+  }
+
+  // The child's own train as a picture, cut close to its edges. Without carriages it is the engine on the map.
+  const pictures = {};
+  function trainPicture(cars) {
+    const name = save.train + cars;
+    if (pictures[name]) return pictures[name];
+    const from = document.createElement('canvas'), to = document.createElement('canvas');
+    from.style.cssText = `position:absolute;visibility:hidden;width:${cars === 0 ? 300 : 800}px;height:145px`; body.append(from);
+    portrait(from, Scene.TRAINS.find((t) => t.id === save.train), cars); from.remove();
+    const { width: w, height: h } = from, dots = from.getContext('2d').getImageData(0, 0, w, h).data;
+    let [l, t, r, b] = [w, h, 0, 0];
+    for (let i = 3; i < dots.length; i += 4) if (dots[i] > 40) { const x = (i >> 2) % w, y = Math.floor((i >> 2) / w); l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); }
+    to.width = r - l; to.height = b - t; to.getContext('2d').drawImage(from, -l, -t);
+    return (pictures[name] = to.toDataURL());
   }
 
   /* ---------- Ways to play ---------- */
   const icon = (d) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
   const checkKey = (y) => (y < 3 ? 'check' + y : 'check'); // from Year 4 on it is the same check
   const MODES = {
-    mine: { name: 'Gem mine', about: 'Crack rocks open and fill your cabinet with stones.', best: () => { const n = Object.keys(save.gems).length; return n ? `${n} of ${Gems.GEMS.length} found` : ''; },
-      icon: icon('<path d="M14 8h20l9 12-19 22L5 20z"/><path d="M5 20h38M14 8l5 12 5 22 5-22 5-12M19 20l5-12 5 12" fill="none" stroke="#17244F" stroke-width="2.2" stroke-linejoin="round"/>') },
+    mine: { name: 'Gem mine' },
     clear: { name: 'Clear the line', about: 'Blast the track clear. Three lamps, three mistakes.', best: (y) => save.best['clear' + y] && `Best ${save.best['clear' + y]} of 20`,
       icon: icon('<path d="M4 40h40" class="l"/><circle cx="33" cy="32" r="7"/><circle cx="22" cy="34" r="5"/><circle cx="29" cy="22" r="5"/><path d="M5 26h9M7 18l7 3M7 34h6" class="l"/>') },
     express: { name: 'Express', about: '60 seconds. Go as far as you can.', best: (y) => save.best['express' + y] && `Best ${fmt(save.best['express' + y])} miles`,
@@ -173,14 +187,11 @@
       icon: icon('<path d="M10 44V6" class="l"/><path d="M10 7h28l-7 9 7 9H10z"/>') },
     last: { name: 'Last train', about: 'Right answers add time. Wrong ones take it away.', best: (y) => save.best['last' + y] && `Best ${save.best['last' + y]} right`,
       icon: icon('<path d="M31 6a19 19 0 1 0 11 27A16 16 0 0 1 31 6z"/>') },
-    practice: { name: 'Practice', about: '10 questions, no clock, with a tip when you slip.', best: () => '',
+    practice: { name: 'Practice', about: '10 questions, no clock, with a tip when you slip.',
       icon: icon('<path d="M8 40l3-11L33 7l8 8-22 22z"/>') },
     check: { name: 'Tables check', about: '25 times tables, 6 seconds each.', for: (y) => `Times tables ${['2, 5 and 10', '2, 5 and 10', '2, 3, 4, 5, 8 and 10'][y] || '2 to 12'}. 6 seconds each.`, best: (y) => save.best[checkKey(y)] && `Best ${save.best[checkKey(y)]} of 25`,
       icon: icon('<rect x="8" y="6" width="32" height="37" rx="4" class="l"/><path d="M16 25l6 7 11-14" class="l"/>') },
   };
-  // One sign for each topic, in the order of questions.js
-  const SIGNS = ['•••', '10', '+', '−', '0–20', '±', '20', '×', '+', '−', '5p', '½', '×', '÷', '100', '123', '3:00', '¼', '×', '×', '÷', '≈', '−1', '0.1', '×10', 'x²', '7', '×', '%', '0.5', '( )', '−n', '%', '½=', 'n', '2:3'];
-
   /* ---------- Home ---------- */
   const hereOf = (y) => save.here[y] ?? y * 6 * STAGES;
   const isOpen = (n) => !!save.open[STATIONS[n].id];
@@ -192,7 +203,7 @@
     main.innerHTML = html;
     hud.hidden = view !== 'play';
     $('toast').hidden = true; $('card').hidden = true;
-    delete body.dataset.mode;
+    delete body.dataset.mode; delete body.dataset.desk;
     const playing = bonus || run;
     if (view === 'play') body.dataset.mode = playing.mode;
     scene.setMode(view === 'play' ? ({ clear: 'clear', coal: 'coal', cart: 'cart', mine: 'mine', dig: 'mine' }[playing.mode] || 'run') : { story: 'story', landing: 'landing', gems: 'gems' }[view] || 'home');
@@ -213,10 +224,10 @@
         <div class="row"><button type="button" class="go big" data-act="play">${y === null ? 'Play' : `Carry on in Year ${y + 1}`}</button><a class="plain" href="#how">How it works</a></div></section>
       <div class="sheet">
         <section class="how" id="how"><h2>How to play</h2>
-          <ol><li><b>Choose your year and topics</b>Pick one topic, a few, or let the whole line come to you.</li>
+          <ol><li><b>Choose your year and a station</b>Each station on the map is a topic. Practise one, mix a few, or let the whole line come to you.</li>
             <li><b>Take today's train</b>24 questions, no clock. It brings back the ones you missed on other days.</li>
             <li><b>Answer quickly</b>Quick right answers make the questions harder. After a mistake you see the right answer, and that question comes back later.</li>
-            <li><b>Open the stations</b>Finish a topic and its station lights up. The person who lives there comes out to thank you.</li></ol></section>
+            <li><b>Light the stations</b>Finish a topic in a game, or get 8 out of 10 when you practise it, and its station lights up. The person who lives there comes out to thank you.</li></ol></section>
         <section class="feature"><img src="src/img/clear.jpg" width="1200" height="640" alt="A green steam train facing a heap of rocks on the track">
           <div><h2>${MODES.clear.name}</h2><p>Something is always on the track: rocks, logs, snow, a few stubborn goats. Choose the right answer and a blast of steam clears the way. A wrong or late answer puts out one of your three lamps.</p><p>Clear 20 blocks to finish the run.</p></div></section>
         <section class="feature turn"><img src="src/img/mine.jpg" width="1200" height="640" loading="lazy" alt="A lantern-lit cave where a red stone rises out of a rock that has just split open">
@@ -239,48 +250,36 @@
     scene.setSpeed(38);
   }
 
-  function home() {
+  function home(focus) { // focus: the button to come back to
     run = null;
     $('milesTotal').textContent = fmt(save.miles);
     if (save.year === null) {
       scene.setPlace(2); scene.setPower(0.3); scene.atPlatform('Number Line', false, 'wren');
       delete body.dataset.year;
       show('home', `<section class="picker panel"><h2>Which year are you in?</h2><div>${YEARS.map((v, i) => `<button type="button" data-year="${i}"><b>Year ${i + 1}</b><span>Age ${i + 5} to ${i + 6}</span></button>`).join('')}</div></section>`);
-      return;
-    }
-    const y = save.year, here = Math.floor(hereOf(y) / STAGES);
-    body.dataset.year = y;
-    const open = openOn(y);
-    scene.setPlace(y); scene.setPower(open / 6); scene.atPlatform(STOPS[here].place, isOpen(here));
-    show('home', `
-      <div class="home">
-        <section class="board solo" aria-label="Today's train">${dailyButton()}</section>
-        <section class="panel topics" aria-label="Topics">
-          <div class="tabs">${YEARS.map((_, i) => `<button type="button" data-year="${i}" data-short="${i + 1}" aria-label="Year ${i + 1}" aria-pressed="${i === y}">Year ${i + 1}</button>`).join('')}</div>
-          <div class="line-name"><h2>What do you want to practise?</h2><p>${LINES[y]}: ${open} of 6 stations open</p></div>
-          <div class="tiles">
-            ${YEARS[y].stations.map((s, i) => { const n = y * 6 + i, stamp = save.stamps[s.id];
-              return `<button type="button" class="tile" data-topic="${n}" ${isOpen(n) ? 'data-done' : ''}><i aria-hidden="true">${SIGNS[n]}</i><span><b>${s.name}</b><small>${STOPS[n].place}${isOpen(n) ? ', open' : stamp ? `, practice ${stamp}/10` : ''}</small></span></button>`; }).join('')}
-          </div>
-          <div class="chosen"><p id="chosen"></p><button type="button" class="plain" id="showMe"></button><button type="button" class="linkish" data-act="all">Use the whole line</button><button type="button" class="linkish" data-act="report">For grown-ups</button></div>
-        </section>
-        <section class="board" aria-label="Ways to play"><h2>How do you want to play?</h2>
-          ${dailyButton()}
-          ${Object.entries(MODES).map(([id, m]) => `<button type="button" data-mode="${id}">${m.icon}<span><strong>${m.name} <em>${m.best(y) || ''}</em></strong>${m.for ? m.for(y) : m.about}</span></button>`).join('')}
-        </section>
-      </div>`);
-    paintTopics();
+    } else chooser();
+    (focus ? main.querySelector(focus) : main).focus({ preventScroll: true });
   }
 
-  let newest = null; // the topic chosen last
-  function paintTopics() {
-    const p = picked(), example = p.includes(newest) ? newest : p.length ? p[p.length - 1] : Math.floor(hereOf(save.year) / STAGES);
-    $('showMe').hidden = !Explain.lesson(example); $('showMe').dataset.lesson = example; $('showMe').textContent = `Show me: ${STATIONS[example].name}`;
-    main.querySelectorAll('[data-topic]').forEach((b) => b.setAttribute('aria-pressed', p.includes(+b.dataset.topic)));
-    const names = p.map((n) => STATIONS[n].name);
-    $('chosen').textContent = !p.length ? 'The whole line, one topic after another. Tap a topic to choose your own.'
-      : names.length === 1 ? `Only ${names[0]}. Tap more to mix them.` : names.length < 4 ? `A mix: ${names.join(', ')}.` : `A mix of ${names.length} topics.`;
-    main.querySelector('[data-act=all]').hidden = !p.length;
+  // The map of this year's line (map.js), open at one of its views
+  const railway = LineMap.create({
+    look() {
+      const y = save.year, n = Object.keys(save.gems).length;
+      return { year: y, name: LINES[y], lines: LINES, at: Math.floor(hereOf(y) / STAGES) - y * 6, picks: picked(), engine: trainPicture(0), gems: n ? `${n} of ${Gems.GEMS.length} found` : `${Gems.GEMS.length} to find`,
+        stops: STATIONS.filter((s) => s.year === y).map(({ n, id, name }) => ({ n, name, place: STOPS[n].place, who: STOPS[n].who, words: STOPS[n].line, lit: isOpen(n), help: Memory.topicState(save.know.topics[id]) === 'tricky', best: save.stamps[id], lesson: !!Explain.lesson(n) })) };
+    },
+    games: ['clear', 'express', 'race', 'last', 'check'].map((id) => ({ id, ...MODES[id] })),
+    today: dailyButton,
+    choose(list) { note(list.length < picked().length ? 392 : 587); save.pick[save.year] = list; store(); },
+    toMine: (back) => gems(back),
+    rich, picture, say: (text) => { $('live').textContent = text; },
+  });
+  function chooser(view, what) {
+    const y = save.year, here = Math.floor(hereOf(y) / STAGES);
+    body.dataset.year = y;
+    scene.setPlace(y); scene.setPower(openOn(y) / 6); scene.atPlatform(STOPS[here].place, isOpen(here));
+    show('home', '<div class="railway"></div>');
+    railway.open(main.firstChild, view, what);
   }
 
   main.addEventListener('click', (e) => {
@@ -290,20 +289,17 @@
       const y = save.year = +b.dataset.year;
       store();
       if (!save.met) { save.met = true; store(); story(y, Story.intro.map((beat) => ({ beat })), home); return; }
-      home();
-      main.querySelector(`.tabs [data-year="${y}"]`).focus({ preventScroll: true });
-    } else if (b.dataset.topic) {
-      const n = newest = +b.dataset.topic, y = save.year, p = picked();
-      save.pick[y] = p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, c) => a - c);
-      store(); paintTopics(); note(p.includes(n) ? 392 : 587);
-    } else if (b.dataset.act === 'all') { save.pick[save.year] = []; store(); paintTopics(); main.querySelector('[data-topic]').focus({ preventScroll: true }); }
+      home('.year');
+    }
     else if (b.dataset.lesson) showMe(+b.dataset.lesson);
     else if (b.dataset.act === 'coal') startBonus();
     else if (b.dataset.act === 'gems') gems();
     else if (b.dataset.gem) exhibit(b.dataset.gem);
     else if (b.dataset.act === 'fact') tellFact((told + 1) % Gems.known(save.gems[shown].n));
-    else if (b.dataset.act === 'play') { home(); main.focus({ preventScroll: true }); }
+    else if (b.dataset.act === 'play') home();
     else if (b.dataset.act === 'report') report();
+    else if (b.dataset.act === 'front') landing();
+    else if (b.dataset.act === 'mix') chooser('mix', 'mine');
     else if (b.dataset.again !== undefined) start(run.mode, run.topics);
     else if (b.dataset.mode === 'mine' && body.dataset.view === 'home') gems();
     else if (b.dataset.mode) start(b.dataset.mode);
@@ -311,7 +307,7 @@
     else if (b.dataset.act === 'next') tell.next();
     else if (b.dataset.act === 'skip') tell.end();
     else if (b.dataset.act === 'hear') tell.hear();
-    else if (b.dataset.act === 'home') { home(); main.focus({ preventScroll: true }); }
+    else if (b.dataset.act === 'home') home(body.dataset.view === 'gems' && '[data-mode=mine]');
   });
 
   /* ---------- Story moments ---------- */
@@ -723,7 +719,7 @@
 
   /* ---------- The gem mine: its entrance and the cabinet ---------- */
   let shown = null;
-  function gems() {
+  function gems(back) { // back: from choosing stations, to the button that led there
     run = null; const y = save.year, n = Object.keys(save.gems).length, chosen = picked();
     body.dataset.year = y; scene.setPlace(y);
     show('gems', `<section class="results gems"><div class="case">
@@ -731,12 +727,12 @@
         <div class="more"><button type="button" class="plain" id="factButton" data-act="fact" hidden></button><span id="factHint"></span></div>
         <div class="dig"><button type="button" class="go" data-mode="mine"><b>Take your time</b><span>${DIGS} rocks, no clock</span></button>
           <button type="button" class="go" data-mode="dig"><b>Beat the clock</b><span>90 seconds${save.best['dig' + y] ? `. Best ${save.best['dig' + y]}` : ''}</span></button>
-          <p>${chosen.length ? `Questions from ${chosen.length === 1 ? STATIONS[chosen[0]].name : `your ${chosen.length} topics`}.` : `Questions from ${LINES[y]}.`} <button type="button" class="linkish" data-act="home">Back</button></p></div></div>
+          <p>${chosen.length ? `Questions from ${chosen.length === 1 ? STATIONS[chosen[0]].name : `your ${chosen.length} stations`}.` : `Questions from ${LINES[y]}.`} <button type="button" class="linkish" data-act="mix">Change</button> <button type="button" class="linkish" data-act="home">Back</button></p></div></div>
       <div class="shelf"><h3>Your cabinet <small>${n} of ${Gems.GEMS.length} found</small></h3><ul>${Gems.GEMS.map((g) => { const have = save.gems[g.id]; return `<li><button type="button" data-gem="${g.id}" class="${have ? have.bright ? 'shining' : '' : 'missing'}" style="--gem:${g.colour}"><canvas></canvas><b>${g.name}</b><small>${have ? `${fmt(have.n)} found` : `${Gems.SIZES[g.size]} rocks`}</small></button></li>`; }).join('')}</ul></div></section>`);
     main.querySelectorAll('[data-gem] canvas').forEach((c, i) => { const g = Gems.GEMS[i], have = save.gems[g.id]; drawGem(c, g, !!have && have.bright); }); // a missing one shows as a shadow
     const found = Gems.GEMS.filter((g) => save.gems[g.id]);
     exhibit((found[found.length - 1] || Gems.GEMS[11]).id);
-    $('resultTitle').focus({ preventScroll: true });
+    (back ? main.querySelector('[data-act=mix]') : $('resultTitle')).focus({ preventScroll: true });
   }
   function exhibit(id) {
     const g = Gems.byId(id), have = save.gems[id]; shown = id;
@@ -809,7 +805,7 @@
       : r.mine ? (r.right ? 'Bigger rocks have harder questions and rarer stones.' : 'They are still in the rock. The small ones have the easiest questions.')
       : m === 'daily' ? `Safe at ${r.place}. ${coming ? `${coming === 1 ? 'One question' : coming + ' questions'} will come back tomorrow.` : 'The next train leaves tomorrow.'}`
       : m === 'check' ? (r.right === 25 ? 'Full marks.' : 'Look over the ones on the list, then try again.')
-      : m === 'practice' ? (r.right >= 8 ? 'You know this. Now try it against the clock.' : rich(STATIONS[(r.misses[0] || r.q).station].tip))
+      : m === 'practice' ? (r.right >= 8 ? `${r.opened.length ? `You lit up ${STOPS[only].place}!` : 'You know this.'} Now try it against the clock.` : rich(STATIONS[(r.misses[0] || r.q).station].tip))
       : r.opened.length ? `You opened ${r.opened.length === 1 ? STOPS[r.opened[0]].place : r.opened.length + ' stations'}.` : 'Two quick right answers in a row move you up a stage.';
     const facts = [['Right answers', `${r.right} of ${answered}`]];
     if (r.mine && r.right) facts.push(['Found shining', shining || 'None yet. Get three right in a row.']);
@@ -817,6 +813,7 @@
     if (m === 'clear') facts.push(['Lamps still lit', `${r.lamps} of 3`]);
     if (m !== 'check' && !calm(m) && m !== 'clear' && !r.mine) facts.push(['Top speed', `${Math.round(r.top)} mph`]);
     if (m !== 'check' && m !== 'daily' && !r.course && !r.mine) facts.push(['Got as far as', STATIONS[Math.floor(r.ladder.rung / STAGES)].name]);
+    if (only !== null && !isOpen(only)) facts.push([`To light ${STOPS[only].place}`, '8 out of 10']);
     if (m !== 'express') facts.push(['Miles earned', fmt(r.miles)]);
     const seen = new Set();
     const review = r.misses.filter((x) => !seen.has(x.key) && seen.add(x.key)).slice(0, 10);
@@ -939,6 +936,8 @@
     }
   });
 
+  $('shed').addEventListener('close', () => railway.again()); // the chosen engine stands on the map
+
   function paintSound() { $('soundButton').textContent = save.sound ? 'Sound on' : 'Sound off'; $('soundButton').setAttribute('aria-pressed', save.sound); }
   $('soundButton').addEventListener('click', () => { save.sound = !save.sound; store(); paintSound(); note(523); });
 
@@ -993,6 +992,7 @@
       e.preventDefault(); if (!e.repeat) bonus.game.jump();
       return;
     }
+    if (e.key === 'Escape' && body.dataset.view === 'gems' && !$('shed').open) return home('[data-mode=mine]');
     if (!run || run.paused || run.phase === 'done' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { e.preventDefault(); return pause(); }
     const onButton = document.activeElement.closest && document.activeElement.closest('button');
@@ -1031,5 +1031,9 @@
   paintSound();
   $('aboutButton').addEventListener('click', landing);
   landing();
+  if (warm) setTimeout(() => { // so that the map opens at once
+    const early = () => body.dataset.view === 'landing';
+    if (early()) warm(Scene.TRAINS[0]).then(() => { if (early()) { trainPicture(); trainPicture(0); } });
+  }, 900);
   if (/[?&]debug\b/.test(location.search)) { window.__run = () => run; window.__coal = () => bonus && bonus.game; window.__scene = scene; }
 })();
