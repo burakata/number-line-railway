@@ -86,6 +86,9 @@
       .replace('□', slot);
   }
 
+  // For explanations: lines break between sentences where they can, and never inside a sum.
+  const unbroken = (text) => rich(text).replace(/ ([×÷+−=]) /g, '\u00a0$1\u00a0').split(/(?<=[.?]) /).map((x) => `<i>${x}</i>`).join(' ');
+
   const DRAW = {
     dots({ n }) {
       const rows = Math.ceil(n / 5);
@@ -121,19 +124,24 @@
       }
       return [x, 76, s, 'Coins: ' + coins.map((c) => c + 'p').join(', '), 2.1];
     },
-    clock({ h, m }) {
+    clock({ h, m, count }) { // count: the minutes in 5s, up to the long hand
       let s = '<circle cx="100" cy="100" r="94" fill="#fff" stroke="#0C1B5C" stroke-width="8"/>';
       const p = (deg, r) => [100 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)];
       for (let i = 0; i < 60; i++) { const [a, b] = p(i * 6, 88), [d, e] = p(i * 6, i % 5 ? 84 : 80); s += `<path d="M${a} ${b}L${d} ${e}" stroke="#0C1B5C" stroke-width="${i % 5 ? 1.5 : 3}"/>`; }
       for (let i = 1; i <= 12; i++) { const [a, b] = p(i * 30, 67); s += `<text x="${a}" y="${b + 7}" text-anchor="middle" font-size="20" fill="#0C1B5C">${i}</text>`; }
       const [hx, hy] = p((h % 12) * 30 + m / 2, 42), [mx, my] = p(m * 6, 74);
       s += `<path d="M100 100L${hx} ${hy}" stroke="#0C1B5C" stroke-width="9" stroke-linecap="round"/><path d="M100 100L${mx} ${my}" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="7" fill="#0C1B5C"/>`;
+      if (count !== undefined) {
+        for (let v = 5; count && v <= m; v += 5) { const [a, b] = p(v * 6, 112); s += `<text x="${a}" y="${b + 7}" text-anchor="middle" font-size="21" fill="var(--line)">${v}</text>`; }
+        return [250, 250, `<g transform="translate(25 25)">${s}</g>`, 'An analogue clock', 1.1];
+      }
       return [200, 200, s, 'An analogue clock', 1.3];
     },
+    ...Explain.DRAW,
   };
   function picture(v) {
     const [w, h, inner, label, zoom = 1] = DRAW[v.type](v);
-    return `<div class="visual"><svg viewBox="0 0 ${w} ${h}" width="${w * zoom}" height="${h * zoom}" role="img" aria-label="${label}" font-family="var(--display)">${inner}</svg></div>`;
+    return `<div class="visual ${w > h * 1.7 ? 'wide' : 'tall'} ${v.type}"><svg viewBox="0 0 ${w} ${h}" width="${w * zoom}" height="${h * zoom}" style="--w:${Math.round(w * zoom)}px;--r:${(w / h).toFixed(3)}" role="img" aria-label="${label}" font-family="var(--display)">${inner}</svg></div>`;
   }
 
   /* ---------- Today's train ---------- */
@@ -254,7 +262,7 @@
             ${YEARS[y].stations.map((s, i) => { const n = y * 6 + i, stamp = save.stamps[s.id];
               return `<button type="button" class="tile" data-topic="${n}" ${isOpen(n) ? 'data-done' : ''}><i aria-hidden="true">${SIGNS[n]}</i><span><b>${s.name}</b><small>${STOPS[n].place}${isOpen(n) ? ', open' : stamp ? `, practice ${stamp}/10` : ''}</small></span></button>`; }).join('')}
           </div>
-          <div class="chosen"><p id="chosen"></p><button type="button" class="linkish" data-act="all">Use the whole line</button><button type="button" class="linkish" data-act="report">For grown-ups</button></div>
+          <div class="chosen"><p id="chosen"></p><button type="button" class="plain" id="showMe"></button><button type="button" class="linkish" data-act="all">Use the whole line</button><button type="button" class="linkish" data-act="report">For grown-ups</button></div>
         </section>
         <section class="board" aria-label="Ways to play"><h2>How do you want to play?</h2>
           ${dailyButton()}
@@ -264,8 +272,10 @@
     paintTopics();
   }
 
+  let newest = null; // the topic chosen last
   function paintTopics() {
-    const p = picked();
+    const p = picked(), example = p.includes(newest) ? newest : p.length ? p[p.length - 1] : Math.floor(hereOf(save.year) / STAGES);
+    $('showMe').hidden = !Explain.lesson(example); $('showMe').dataset.lesson = example; $('showMe').textContent = `Show me: ${STATIONS[example].name}`;
     main.querySelectorAll('[data-topic]').forEach((b) => b.setAttribute('aria-pressed', p.includes(+b.dataset.topic)));
     const names = p.map((n) => STATIONS[n].name);
     $('chosen').textContent = !p.length ? 'The whole line, one topic after another. Tap a topic to choose your own.'
@@ -283,10 +293,11 @@
       home();
       main.querySelector(`.tabs [data-year="${y}"]`).focus({ preventScroll: true });
     } else if (b.dataset.topic) {
-      const n = +b.dataset.topic, y = save.year, p = picked();
+      const n = newest = +b.dataset.topic, y = save.year, p = picked();
       save.pick[y] = p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, c) => a - c);
       store(); paintTopics(); note(p.includes(n) ? 392 : 587);
     } else if (b.dataset.act === 'all') { save.pick[save.year] = []; store(); paintTopics(); main.querySelector('[data-topic]').focus({ preventScroll: true }); }
+    else if (b.dataset.lesson) showMe(+b.dataset.lesson);
     else if (b.dataset.act === 'coal') startBonus();
     else if (b.dataset.act === 'gems') gems();
     else if (b.dataset.gem) exhibit(b.dataset.gem);
@@ -388,7 +399,7 @@
     };
     if (mining(mode)) { // chosen topics, or this line's stations up to where the child is now
       const here = Math.floor(hereOf(y) / STAGES), from = topics.length ? topics : Array.from({ length: here - y * 6 + 1 }, (_, i) => y * 6 + i);
-      run.mine = Gems.createMine({ topics: from, even: !!topics.length, have: save.gems, make: (n, stage) => make(STATIONS[n], stage) });
+      run.mine = Gems.createMine({ topics: from, even: !!topics.length, have: save.gems, make: (n, stage) => make(STATIONS[n], stage), related: mode === 'mine' ? Memory.related : undefined });
       run.found = [];
     }
     if (mode === 'daily') {
@@ -423,7 +434,7 @@
     if (run.mine) { el.innerHTML = run.q ? `<b>${Gems.SIZES[run.slot]} rock</b> ${STATIONS[run.q.station].name}` : ''; if (run.q) body.dataset.year = STATIONS[run.q.station].year; return; }
     if (run.daily && run.q) {
       const s = STATIONS[run.q.station]; body.dataset.year = s.year;
-      el.innerHTML = `<b>${{ back: 'Back again', again: 'Another go', new: 'Next on the line', mix: 'A mix' }[run.q.kind]}</b> ${s.name}`;
+      el.innerHTML = `<b>${{ back: 'Back again', again: 'Another go', related: 'Turn it round', new: 'Next on the line', mix: 'A mix' }[run.q.kind]}</b> ${run.q.kind === 'related' ? 'The same numbers, another question' : s.name}`;
       return;
     }
     const n = run.course ? (run.q ? run.q.station : run.topics[0]) : Math.floor(run.ladder.rung / STAGES), s = STATIONS[n];
@@ -507,13 +518,13 @@
     $('live').textContent = (q.visual ? main.querySelector('.visual svg').getAttribute('aria-label') + '. ' : '') + spoken(q.text);
   }
 
-  function ask(state = '', noteHtml = '') {
+  function ask(state = '', noteHtml = '', visual = run.q.visual) {
     const q = run.q, el = $('ask');
     const shown = q.choices || q.options ? (run.typed || '') : run.typed.replace('-', '−');
     const plain = q.text.replace(/[{}]/g, '');
     el.className = 'ask ' + state;
-    el.innerHTML = (q.visual ? picture(q.visual) : '') +
-      `<div class="sum ${plain.length > 15 || q.visual ? 'long' : plain.length > 12 ? 'mid' : ''}">${rich(q.text, `<span class="slot">${rich(shown)}</span>`)}</div><div class="note ${state === 'is-wrong' ? 'bad' : ''}">${noteHtml}</div>`;
+    el.innerHTML = (visual ? picture(visual) : '') +
+      `<div class="sum ${plain.length > 15 || q.visual ? 'long' : plain.length > 12 ? 'mid' : ''}">${rich(q.text, `<span class="slot">${rich(shown)}</span>`)}</div><div class="note ${state.startsWith('is-wrong') ? 'bad' : ''}">${noteHtml}</div>`;
   }
 
   function press(k) {
@@ -535,7 +546,7 @@
     if (!timedOut && unfinished(run.q, given)) { const say = 'Write the minutes too, with two digits.'; main.querySelector('.note').innerHTML = `<span class="tip">${say}</span>`; $('live').textContent = say; return; }
     const q = run.q, ok = isRight(q, given), secs = run.since;
     run.typed = given;
-    const old = run.mine && save.know.facts[Memory.keyOf(q)], putRight = !!run.mine && ok && (!!q.repeat || !!old && old.due <= today()); // missed before, right now
+    const old = run.mine && save.know.facts[Memory.keyOf(q)], putRight = !!run.mine && ok && (!!q.repeat && !q.related || !!old && old.due <= today()); // missed before, right now
     // In the mine the question can be read before a rock is chosen, so the time says nothing.
     Memory.record(save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options && !run.mine });
     store();
@@ -554,7 +565,7 @@
     const moved = run.mode === 'practice' || run.mine || course || run.daily && q.kind !== 'new' ? 0 : run.ladder.answer(ok, secs, pace);
     const finished = course && course.answer(q.station, ok, secs, pace);
     if (ok) {
-      run.right++; run.streak++; run.times.push(secs);
+      run.right++; run.streak++; run.times.push(secs); if (run.daily) run.daily.putRight(q);
       if (!calm(run.mode) && !run.mine) save.pace = save.pace * 0.9 + Math.min(15, secs) * 0.1;
       setSpeed(Math.max(30, run.mph) + (quick ? 14 : 7));
       run.miles += Math.round(run.mph / (calm(run.mode) ? 20 : 8));
@@ -576,9 +587,10 @@
       if (run.mode === 'clear') { run.lamps--; sounds.lamp(); }
       if (run.mode === 'last') run.left -= 3;
       run.phase = 'wrong'; run.t = 0;
-      const tip = calm(run.mode) ? `<span class="tip">${rich(q.tip)}</span><div class="row" style="justify-content:center"><button type="button" class="go" data-key="Enter">${run.mine ? 'Choose a rock' : 'Next question'}</button></div>` : '';
-      ask('is-wrong', rich(q.full) + (run.mine && !tip ? '<span class="tip">The stone is still in the rock.</span>' : '') + tip);
-      $('live').textContent = (timedOut ? 'Too late. ' : 'Not quite. ') + q.full.replace(/[{}]/g, '');
+      const why = calm(run.mode) && Explain.explain(q), see = why && why.see; // one picture at most: a question with its own keeps its place
+      const tip = calm(run.mode) ? `${see && !q.visual ? picture(see) : ''}<span class="tip">${why ? unbroken(why.say) : rich(q.tip)}</span><div class="row"><button type="button" class="go" data-key="Enter">${run.mine ? 'Choose a rock' : 'Next question'}</button>${Explain.lesson(q.station) ? `<button type="button" class="plain" data-lesson="${q.station}">Show me</button>` : ''}</div>` : '';
+      ask(why ? 'is-wrong why' : 'is-wrong', `<span class="full">${rich(q.full)}</span>` + (run.mine && !tip ? '<span class="tip">The stone is still in the rock.</span>' : '') + tip, q.visual && see || q.visual);
+      $('live').textContent = (timedOut ? 'Too late. ' : 'Not quite. ') + (q.full + (why ? '. ' + why.say : '')).replace(/[{}]/g, '');
     }
     if (q.options) q.options.forEach((x, i) => { // show which one it was
       const b = main.querySelector(`[data-choice="${i}"]`);
@@ -872,6 +884,37 @@
     scene.setPlace(y); scene.setSpeed(0);
     $('resultTitle').focus({ preventScroll: true });
   }
+
+  /* ---------- Show me: a worked example, one step for each tap. Nothing here counts as an answer ---------- */
+  function showMe(n) {
+    const L = Explain.lesson(n), d = $('lesson'), r = live(); // r: a run that waits behind it
+    if (!L || d.open || r && r.paused) return;
+    if (r) r.paused = true;
+    const end = L.steps.length - 1, wait = !r ? '' : r.daily ? " Today's train will wait for you." : r.mine ? ' Your stones stay in the cabinet.' : ' It starts a new set.';
+    let at = 0, since = performance.now();
+    d.innerHTML = `<h2 id="lessonTitle">Show me: ${STATIONS[n].name}</h2>
+      <div class="worked"><div class="sum long">${rich(L.text, '<span class="slot"></span>')}</div><div class="see">${L.steps.map((x) => picture(x.see)).join('')}</div><ol>${L.steps.map((x) => `<li>${unbroken(x.say)}</li>`).join('')}</ol></div>
+      <div class="row"><button type="button" class="go" data-step autofocus></button><button type="button" class="plain" data-other></button><p class="after"><b>Try it</b> is 10 questions with no clock.${wait}</p></div><p class="sr" role="status"></p>`;
+    const go = d.querySelector('[data-step]'), other = d.querySelector('[data-other]');
+    const paint = () => {
+      d.querySelectorAll('li').forEach((li, i) => { li.className = i < at ? 'on' : i === at ? 'on now' : ''; });
+      d.querySelectorAll('.see > *').forEach((v, i) => v.classList.toggle('on', i === at));
+      d.querySelector('.after').classList.toggle('on', at === end);
+      go.textContent = at < end ? 'Next step' : r ? 'Carry on' : 'Try it'; // the same spot never leaves a run by accident
+      other.textContent = at === end && r ? 'Try it' : 'Close';
+      if (at === end) d.querySelector('.slot').textContent = fmt(L.answer);
+      d.querySelector('[role=status]').textContent = L.steps[at].say.replace(/[{}]/g, '');
+    };
+    const tryIt = () => { d.close(); start('practice', [n]); };
+    go.addEventListener('click', () => {
+      if (performance.now() - since < 300) return; // one tap, one step
+      since = performance.now();
+      if (at < end) { at++; paint(); } else if (r) d.close(); else tryIt();
+    });
+    other.addEventListener('click', () => { if (at === end && r) tryIt(); else d.close(); });
+    paint(); d.showModal(); d.scrollTop = 0;
+  }
+  $('lesson').addEventListener('close', () => { const r = live(); if (r) { r.paused = false; main.focus({ preventScroll: true }); } });
 
   /* ---------- Shed, pause, sound ---------- */
   function openShed() {

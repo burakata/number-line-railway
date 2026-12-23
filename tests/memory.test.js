@@ -201,3 +201,73 @@ test("today's train: put away at any point and taken out again, it goes on exact
     }
   }
 });
+
+/* The same numbers asked another way, once a missed question has been put right */
+const form = (q) => (q.text.includes('÷') ? 'divide' : /^□|× □/.test(q.text) ? 'missing' : 'times');
+
+test('related: the same three numbers in another form, true, and filed under a Year 3 or 4 topic', () => {
+  const r = rng(3), seen = new Set();
+  for (const s of Q.STATIONS) for (let i = 0; i < 300; i++) {
+    const q = Q.make(s, i % 3, r), other = M.related(q, r);
+    if (!['t348', 'd348', 't679', 't1112', 'd12'].includes(s.id)) { assert.equal(other, null, s.id); continue; }
+    const three = (x) => [...x.text.match(/\d+/g).map(Number), x.answer].sort((a, b) => a - b), [a, b, c] = other.text.match(/\d+|□/g).map((v) => (v === '□' ? other.answer : +v));
+    assert.deepEqual(three(other), three(q)); assert.notEqual(form(other), form(q)); seen.add(form(q) + ' to ' + form(other));
+    assert.ok(other.text.includes('÷') ? a / b === c : a * b === c, other.text); assert.equal(other.full, other.text.replace('□', other.answer));
+    const t = Q.STATIONS[other.station]; assert.ok(t.year === 2 || t.year === 3); assert.equal(other.key, t.id + other.text);
+    assert.ok(other.repeat && other.related && other.tip.length > 5 && Q.isRight(other, String(other.answer)));
+  }
+  assert.equal(seen.size, 6, [...seen].join());
+});
+
+test('related: counted as a second go, no proof when right, a mistake when wrong', () => {
+  const know = M.fresh(), q = times(7, 8), other = M.related(q, rng(1)), key = M.keyOf(other);
+  answer(know, q, false, 1); answer(know, { ...q, repeat: true }, true, 1); const before = JSON.stringify(know.facts.x7x8);
+  answer(know, other, true, 1);
+  assert.deepEqual(know.days[1], { asked: 1, right: 0, again: 2 }); assert.equal(JSON.stringify(know.facts.x7x8), before); assert.ok(!know.facts[key] || !know.facts[key].good);
+  answer(know, other, false, 1); assert.ok(M.due(know, 2).includes(key));
+});
+
+// Plays today's train to the end. wrong: which questions to miss.
+function ride(d, wrong, asked = []) {
+  while (d.at < 24) { const q = d.next(); asked.push(q); if (wrong.includes(d.at)) d.missed(q); else d.putRight(q); }
+  return asked;
+}
+
+test("today's train: put right, a missed fact comes back three later in another form, and only once", () => {
+  for (let day = 2; day < 40; day++) {
+    const asked = ride(daily(M.fresh(), day), [9]), [missed, again, other] = [8, 11, 14].map((i) => asked[i]);
+    assert.equal(again.text, missed.text); assert.equal(again.kind, 'again');
+    assert.equal(other.kind, 'related'); assert.notEqual(form(other), form(missed));
+    assert.equal(asked.filter((q) => q.related).length, 1); assert.equal(asked.length, 24);
+  }
+  // not when the second go is wrong too, and not for topics that are no times table
+  assert.ok(!ride(daily(M.fresh(), 2), [9, 12]).some((q) => q.related));
+  assert.ok(!ride(daily(M.fresh(), 2, { ladder: Q.createLadder(n('time') * 3) }), [9]).some((q) => q.related));
+});
+
+test("today's train: another form never takes the place of an older mistake or of a missed question", () => {
+  const know = M.fresh(); for (const b of [3, 4, 6, 7, 8, 9]) answer(know, times(8, b), false, 1);
+  for (let day = 2; day < 40; day++) for (const wrong of [[1, 2, 3], [1, 3, 5, 7], [6, 7, 8], [9, 10, 11, 12], [1, 2, 3, 17, 18, 19]]) {
+    const asked = ride(daily(know, day), wrong), kinds = asked.map((q) => q.kind), say = `${wrong}: ${kinds}`;
+    assert.equal(kinds.filter((k) => k === 'back').length, 6, 'every old mistake still has its turn: ' + say);
+    for (const i of wrong) if (!asked[i - 1].repeat) assert.ok(asked.slice(i + 2).some((q) => q.kind === 'again' && q.text === asked[i - 1].text), 'and so does every missed question: ' + say);
+    assert.equal(asked.findIndex((q, i) => q.related && [...asked.keys()].some((j) => j > i && kinds[j] === 'back' && Math.floor(i / 8) !== 1)), -1, 'old ones go first: ' + say);
+    assert.ok(kinds.includes('related'), say);
+  }
+});
+
+test("today's train: put away with another form waiting, it is still there, and what the earlier version saved goes on", () => {
+  const start = () => daily(M.fresh(), 4), whole = ride(start(), [9]).map((q) => q.text), at = ride(start(), [9]).findIndex((q) => q.related) + 1;
+  assert.equal(at, 15);
+  for (const stop of [12, 13, 14]) {
+    const d = start(), before = []; while (d.at < stop) { const q = d.next(); before.push(q); if (d.at === 9) d.missed(q); else d.putRight(q); }
+    const saved = JSON.parse(JSON.stringify(d.state(true))); assert.deepEqual(saved.again.map((x) => [x.at, x.question.related]), [[15, true]]);
+    const after = ride(M.createDaily(M.fresh(), { day: 4, year: 2, ladder: Q.createLadder(36), saved }, rng(5)), []);
+    assert.equal(after[at - stop - 1].text, whole[at - 1]); assert.equal(after[at - stop - 1].kind, 'related'); assert.equal(before.length + after.length, 24);
+  }
+  // a train left half way before there were other forms: a missed question is waiting, and one had already come back
+  const q = { ...times(7, 8), full: '7 × 8 = 56', tip: 'x', key: 't3487 × 8 = □' }, old = { at: 6, met: -1, waiting: [], again: [{ at: 8, question: q }], recent: [q.key], held: { ...times(3, 4), repeat: true, kind: 'again' } };
+  const went = ride(M.createDaily(M.fresh(), { day: 4, year: 2, ladder: Q.createLadder(36), saved: JSON.parse(JSON.stringify(old)) }, rng(5)), []);
+  assert.equal(went.length, 19); assert.equal(went[0].text, '3 × 4 = □'); assert.equal(went[2].text, q.text); assert.equal(went[2].kind, 'again');
+  assert.equal(went.filter((x) => x.related).length, 2, 'both are put right, so both turn round');
+});

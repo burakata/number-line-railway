@@ -52,6 +52,25 @@
     return { text, answer, tip: divide ? divideTip(a * b, a) : timesTip(a, b), station: station.n, stage: 1, full: text.replace('□', fmt(answer)), key: station.id + text };
   }
 
+  /* The same numbers asked another way: 7 × 8, 56 ÷ 7 and 7 × □ = 56 belong together. For the times table and
+     division topics of Years 3 and 4, else null (90 ÷ 10 is also asked about tenths, where the digits are the point).
+     It counts as a second go (repeat): the numbers were on screen a few questions ago, so a right answer proves little.
+     A wrong one is a mistake like any other. */
+  const TABLES = ['t348', 'd348', 't679', 't1112', 'd12'];
+  function related(question, r = Math.random) {
+    const home = STATIONS[question.station], key = keyOf(question);
+    if (!home || !TABLES.includes(home.id) || isSkill(key)) return null;
+    let [a, b] = pair(key);
+    const fits = (n) => (TAUGHT[n] > home.year ? 0 : TAUGHT[n]); // divide by the number whose table this year is about
+    if (key[0] === 'x' && fits(b) > fits(a)) [a, b] = [b, a];
+    const divide = ask(`d${a * b}/${a}`, r), text = `${a} × □ = ${fmt(a * b)}`;
+    const forms = { times: ask(`x${Math.min(a, b)}x${Math.max(a, b)}`, r), divide, missing: { ...divide, text, full: text.replace('□', b) } };
+    delete forms[question.text.includes('÷') ? 'divide' : /^□|× □/.test(question.text) ? 'missing' : 'times'];
+    const list = Object.values(forms), q = list[Math.floor(r() * list.length)];
+    const station = STATIONS[q.station].year < 2 ? home : STATIONS[q.station]; // 40 ÷ 8 missed in Year 3 stays there, though 5s are Year 2
+    return { ...q, station: station.n, key: station.id + q.text, repeat: true, related: true };
+  }
+
   /* Take note of one answer. sure: false when the time taken says nothing about the maths: it was
      picked from four, or it could be read before the clock started (the rocks in the mine).
      Results are kept as digits, oldest first: 3 right but the speed is unknown, 2 quick, 1 right but slow, 0 wrong. */
@@ -109,7 +128,8 @@
 
   /* Today's train. Leg 1 brings back what was missed on earlier days, leg 2 moves on along
      the line with a tip first, leg 3 mixes everything met so far. A question missed on the
-     way returns three later. from: how many were already answered today. saved: what state() gave
+     way returns three later, and a times or division fact put right then comes once more in another form, if no
+     older mistake is waiting for the place. from: how many were already answered today. saved: what state() gave
      when it was left, so it goes on with the same question and nothing that was missed is lost. */
   function createDaily(know, { day, year, ladder, from = 0, saved = null }, r = Math.random) {
     const S = saved || { at: from, met: -1, waiting: due(know, day, year), again: [], recent: [], held: null };
@@ -138,9 +158,11 @@
     }
 
     function draw() {
-      if (again.length && again[0].at <= at) return { ...again.shift().question, repeat: true, kind: 'again' };
+      const back = (other) => { const i = again.findIndex((x) => x.at <= at && !!x.question.related === other); return i < 0 ? null : again.splice(i, 1)[0].question; };
+      const missed = back(false); if (missed) return { ...missed, repeat: true, kind: 'again' };
       const leg = Math.floor((at - 1) / LEG);
       if (leg !== 1 && waiting.length) { const key = waiting.shift(), q = ask(key, r); recent.push(q.key); return { ...q, kind: 'back' }; }
+      const other = back(true); if (other) return { ...other, kind: 'related' };
       if (leg === 1) {
         const n = Math.floor(ladder.rung / STAGES), q = fresh(() => make(STATIONS[n], ladder.rung % STAGES, r)), tip = n !== met;
         met = n;
@@ -155,6 +177,7 @@
       get waiting() { return waiting.length; },
       leg: (n) => Math.floor(n / LEG),
       missed(question) { if (!question.repeat) again.push({ at: at + 3, question }); },
+      putRight(question) { const other = question.repeat && !question.related && related(question, r); if (other) again.push({ at: at + 3, question: other }); },
       // To be saved. answered: whether the last question has been.
       state: (answered) => ({ at, met, waiting, again, recent, held: answered ? null : now }),
       next() {
@@ -188,7 +211,7 @@
     };
   }
 
-  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, record, due, state, topicState, createDaily, report };
+  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, related, record, due, state, topicState, createDaily, report };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Memory = api;
 })(typeof self !== 'undefined' ? self : this);
