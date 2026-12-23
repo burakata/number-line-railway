@@ -187,7 +187,7 @@ test('in the browser', together, async (t) => {
           if (d.scrollHeight > d.clientHeight || all.some((r) => !r.width || r.top < 0 || r.bottom > h || r.left < 0 || r.right > w)) out.push(`${s.id}, step ${step}`);
           if (step < 3) d.querySelector('[data-step]').click();
         }
-        d.close(); await new Promise((done) => setTimeout(done, 20)); // the run goes on once it has closed
+        await new Promise((done) => { d.addEventListener('close', () => setTimeout(done), { once: true }); d.close(); }); // the run goes on once it has closed
       }
       performance.now = now; return out;
     }, size), []);
