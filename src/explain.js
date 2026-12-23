@@ -65,7 +65,7 @@
     const digits = { type: 'places', first: 100, last: 1, rows: [a, answer] };
     if (part === 100) return { say: `Only the hundreds change: ${have} ${sign} ${b} = ${sum}.`, see: digits };
     if (sum >= 0 && sum < 10 * part) return { say: `${add ? `Add the ${part === 1 ? 'ones' : 'tens'}` : `Take the ${part === 1 ? 'ones' : 'tens'} away`}: ${have} ${sign} ${b} = ${sum}. The other digits stay the same.`, see: digits };
-    if (part === 10) return add ? { say: `Add the tens: ${have} + ${b} = ${sum}. Then ${rest} + ${sum} = ${answer}.`, see: digits } : { say: `${a} − 100 = ${a - 100}. That took ${100 - b} too many, so put ${100 - b} back: ${a - 100} + ${100 - b} = ${answer}.`, see: digits };
+    if (part === 10) return add ? { say: `Split ${a} into ${rest} and ${have}. ${have} + ${b} = ${sum}. ${rest} + ${sum} = ${answer}.`, see: digits } : { say: `${a} − 100 = ${a - 100}. That took ${100 - b} too many, so put ${100 - b} back: ${a - 100} + ${100 - b} = ${answer}.`, see: digits };
     if (sum === 10) return { say: `${have} + ${b} = 10. Then ${rest} + 10 = ${answer}.`, see: track(rest, answer, 1, a, answer) };
     if (!have) return { say: `Take ${b} from one ten: 10 − ${b} = ${10 - b}. Then ${a - 10} + ${10 - b} = ${answer}.`, see: track(a - 10, a, 1, a, answer) };
     const ten = add ? rest + 10 : rest, near = Math.abs(ten - a);

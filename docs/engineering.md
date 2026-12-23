@@ -9,7 +9,7 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Record the story voices | After changing words in `src/story.js`: see the top of `scripts/record-voices.mjs` | New files in `src/voices`; delete the old one. `npm test` fails until they match |
 | Run locally | Open `index.html`, or `npm start` | Game at http://localhost:4180 |
 | Unit tests | `npm test` | 51 pass. Every topic and stage is sampled and equations are recalculated independently |
-| Browser tests | `npm run test:browser` | 23 pass in about a minute. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
+| Browser tests | `npm run test:browser` | 30 pass in about 80 seconds. Plays the real game from the file in the Chrome or Edge on this computer. Any page error or outside request fails them |
 | Type checks and lint | None set up | |
 | On every pull request | `.github/workflows` | Checks: `npm test`, the browser tests, built files match their source. Security: CodeQL and `npm audit`, also every Monday. These must be green before a merge |
 | Code review | CodeRabbit, settings in `.coderabbit.yaml` | Comments in Turkish. A repository with under 10 stars may need the comment `@coderabbitai review` |
@@ -21,6 +21,7 @@ Record actual working commands when a stack is selected. Mark unused rows inappl
 | Front page pictures | Screenshots of the game in `src/img`. Take them again if the scene changes | |
 | Reset progress | Engine shed, Clear all progress | |
 | Tips | Written next to each question in `src/questions.js` | A tip may be shown before the answer, so it must not give it away. `npm test` checks that and that its sums are true |
+| After a mistake | `src/explain.js`: `explain(question)` gives words and one picture for Years 3 and 4, `LESSONS` holds Show me, `DRAW` the pictures | It uses only the numbers of the question and never guesses what the child did wrong. A new topic needs an explanation that is true for every question of it |
 
 ## Proportionate review
 

@@ -40,6 +40,7 @@ const PARTS = [
   // three-digit numbers: only the columns that change are named
   ['(?:Add|Take) the (ones|tens)(?: away)?', ([col], c) => String(c.nums[1]).length === (col === 'ones' ? 1 : 2)],
   ['The other digits stay the same', (_, c) => { const [a, t] = [c.nums[0], c.q.answer].map(String), at = String(c.nums[1]).length; return a.length === t.length && [...a].every((d, i) => i === a.length - at || d === t[i]); }],
+  [`Split ${N} into ${N} and ${N}`, ([a, rest, tens], c) => num(a) === c.nums[0] && num(rest) + num(tens) === num(a) && num(tens) === (Math.floor(num(a) / 10) % 10) * 10],
   [`That took ${N} too many, so put ${N} back`, ([a, b], c) => a === b && 100 - c.nums[1] === num(a)],
   [`Take ${N} from one ten`, ([b], c) => num(b) === c.nums[1]],
   // the clock
