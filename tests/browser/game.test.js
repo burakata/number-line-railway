@@ -23,11 +23,11 @@ async function open(t, { save = {}, size = [1280, 800], flat = true, wait = 8000
   page.on('request', (r) => { if (/^https?:/.test(r.url())) bad.push('asked for ' + r.url()); });
   page.setDefaultTimeout(wait);
   t.after(async () => { await context.close(); assert.deepEqual(bad, []); });
-  await page.addInitScript((s) => { if (!localStorage.getItem('number-line-v1')) localStorage.setItem('number-line-v1', s); }, JSON.stringify({ year: 2, met: true, sound: false, ...save }));
+  // Saved after the page has opened, as the game does. Putting it in with an init script lost it now and then on file://.
+  await page.goto(`${GAME}?flat`); await page.evaluate((s) => localStorage.setItem('number-line-v1', s), JSON.stringify({ year: 2, met: true, sound: false, ...save }));
   const G = {
     page,
-    // Chrome can mislay the very first save of a brand-new profile if the page is reloaded in the same instant, so wait a second as a person would.
-    home: async () => { if (page.url() !== 'about:blank') await page.waitForTimeout(1000); await page.goto(`${GAME}?debug${flat ? '&flat' : ''}`); await page.click('.hero [data-act=play]'); },
+    home: async () => { await page.goto(`${GAME}?debug${flat ? '&flat' : ''}`); await page.click('.hero [data-act=play]'); },
     play: async (mode, topic) => {
       if (topic !== undefined) await page.click(`[data-topic="${topic}"]`);
       await page.locator(`.board [data-mode=${mode === 'dig' ? 'mine' : mode}]:visible`).first().click();
