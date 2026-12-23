@@ -1,6 +1,6 @@
 # Dış inceleme: ne yapalım, ne yapmayalım
 
-23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım da aynı gün yapıldı ve siteye yüklendi. Burak 3. adımın haritasını örnek ekrandan onayladı. 4. ve 5. adım öneridir.**
+23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım da aynı gün yapıldı ve siteye yüklendi. 3. adımın haritası yapıldı, henüz sitede değil. Burak oyuncular, yedekleme ve haftalık özet ile Goods Yard'ın örneklerini de onayladı. 4. adım öneridir.**
 
 ## Somut hatalar
 
@@ -58,9 +58,9 @@
 
 1. **Güvenilir temel. Yapıldı.** Hataların tümü, ölçüm kuralları, tuşlar, Git, tarayıcı testleri. İki yerel oyuncu testi, oyuncular 3. adımda gelince yazılacak.
 2. **Yanlıştan öğrenme. Yapıldı.** Yanlışa özel açıklama, resimler, "Show me", ilişkili işlemler. Year 3 ve 4.
-3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran, yedekleme, oyuncular, haftalık özet.
+3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran (yapıldı), yedekleme, oyuncular, haftalık özet (örneği onaylandı, kod bölününce bağlanır).
 4. **Taşlarla tren süsleme.**
-5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma.
+5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma. Örneği onaylandı, kuralları yazıldı. Oyunculardan sonra bağlanır. Ana ekrandaki yeri önce Burak'a gösterilir.
 
 Kod bölme (aşağıda) haritadan sonra, 4. ve 5. adım oyuna bağlanmadan önce yapılır.
 
