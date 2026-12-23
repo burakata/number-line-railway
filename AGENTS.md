@@ -18,7 +18,7 @@ If Git is configured, inspect status and the latest remote default branch before
 
 Follow [engineering](docs/engineering.md). Choose checks by risk. Use existing components, patterns and tests. Avoid unrelated changes, speculative abstractions and unnecessary dependencies. Never weaken a test to achieve a pass.
 
-Prefer one complete customer outcome per change. Where the project uses GitHub and publishing is authorised, open a draft PR and verify required checks. Never merge or deploy without Burak’s explicit instruction. A request for one merge does not approve the next.
+Prefer one complete customer outcome per change. Every change goes to [GitHub](https://github.com/burakata/number-line-railway) on its own branch as a pull request, never straight to `main`. The repository is public: no child's name, private notes or keys in files, commits, pull requests or screenshots. Read the check results and the review comments and answer them before calling the work ready. Never merge or deploy without Burak’s explicit instruction. A request for one merge does not approve the next.
 
 Update relevant notes when reality changes. End with what works, evidence, remaining gaps and the next decision. Clearly separate local, simulated, reviewed, merged and deployed results.
 

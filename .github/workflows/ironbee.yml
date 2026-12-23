@@ -1,0 +1,56 @@
+# IronBee opens the changed game in a real browser, tries it and writes a report on the pull request.
+# It runs on IronBee's free plan: 100 credits a month, about one a minute. So it runs once per pull request,
+# not on every push. To try again, run it by hand from the Actions tab on that branch.
+# Until the secret IRONBEE_API_KEY exists it does nothing and stays green.
+name: IronBee
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # the report
+  issues: write # the report's comment
+
+concurrency:
+  group: ironbee-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    name: IronBee plays the change
+    # Never for code from someone else's copy: it would run beside the key.
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Is IronBee connected?
+        id: key
+        env:
+          KEY: ${{ secrets.IRONBEE_API_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "there=true" >> "$GITHUB_OUTPUT"; else echo "::notice::IronBee is not connected yet, so nothing was played. Add the secret IRONBEE_API_KEY."; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.there
+        with:
+          persist-credentials: false
+      - uses: ironbee-ai/ironbee-action@425cb78d537f09e720b779e8a5f6ada04de58be8 # v1.9.0
+        if: steps.key.outputs.there
+        with:
+          ironbee_api_key: ${{ secrets.IRONBEE_API_KEY }}
+          ironbee_cli_version: 0.61.0
+          verification_mode: platform
+          verification_apply_fix: false # it reports, it never changes the code
+          ironbee_job_timeout_minutes: 12 # a ceiling on the credits one run can use
+          app_start_command: npm start
+          app_port: 4180
+          verification_context: |
+            A maths game for children aged 7 to 9. It needs no sign-in and keeps progress in localStorage only.
+            Press "Play", choose Year 3, then a way to play. Practice, Today's train and the gem mine have no clock.
+            Add ?flat to the address for a simple 2D scene that draws quickly. ?debug exposes window.__run().
+          verification_prompt: |
+            Try what this pull request changes as a child would, at 1280x800 and at 390x844. Give one right and one wrong answer.
+            Check that the maths is right, that every button can be reached without scrolling, and that nothing fails in the console.
+            Keep it short: a few minutes at most.
