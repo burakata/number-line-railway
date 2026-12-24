@@ -74,7 +74,7 @@ Burak'ın isteği: işler paralel yürüyebilsin ve kod temiz kalsın. 23 Aralı
 | --- | --- | --- |
 | `src/game.js` | 1.039 satır, 15 ayrı iş | **Bölündü.** `src/game/` içinde 18 parça, en uzunu `run.js` (266 satır). Liste [mühendislik notunda](engineering.md) |
 | `src/styles.css` | 361 uzun satır, her ekranın kuralı burada, telefon kuralları sonda | **Bölündü.** Temel, giriş, soru, maden, sonuçlar, büyükler ve açıklamalar. Harita ve oyuncular zaten ayrıydı. Telefon kuralı ait olduğu ekranın yanında |
-| `tests/browser/game.test.js` | 270 satır, her yeni iş buraya ekliyor | Böl: ortak yardımcılar, günün treni, maden, açıklamalar, ekrana sığma |
+| `tests/browser/game.test.js` | 270 satır, her yeni iş buraya ekliyor | **Bölündü.** Ortak yardımcılar, günün treni, soru ve oyunlar, maden, yanlıştan sonra, harita, oyuncular, 3D. Ekrana sığma testi ait olduğu ekranın yanında |
 | `src/scene3d/index.js` | `create` tek başına 259 satır: kamera, istasyon, engeller, kömür, maden | Böl, 4. adım trene dokunmadan önce |
 | `src/scene.js` (düz sahne) | `create` 211 satır, aynı karışım | Aynı biçimde böl |
 | `src/scene3d-bundle.js` | Üretilen dosya, iki dal 3D'ye dokununca hep çakışır | Bölünmez. Çakışınca `npm run build` ile yeniden üretilir |
@@ -86,7 +86,7 @@ Uzun satırlar da paralel çalışmayı zorlaştırıyor: `game.js` içinde 112,
 Kurallar:
 
 - Harita birleşince, başka kimse `game.js`'e dokunmazken yapılır. Yalnızca taşıma: çocuğun gördüğü hiçbir şey değişmez, testlerin hepsi aynı kalır.
-- Her PR bir dosyayı böler: önce `game.js` (yapıldı), stiller (yapıldı), sonra testler ve sahneler.
+- Her PR bir dosyayı böler: önce `game.js` (yapıldı), stiller (yapıldı), testler (yapıldı), sonra sahneler.
 - Oyun çift tıklamayla açılmaya devam eder: düz `script` dosyaları, modül yok.
 - O zamana kadar yeni işler kendi dosyasında başlar, oyuna sonra bağlanır.
 
