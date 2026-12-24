@@ -111,11 +111,11 @@ Aynı incelemedeki üç oyun önerisi:
 
 - `npm test`: 125 test geçti. `npm run test:browser`: 94 test hem GitHub'da hem bu bilgisayarda geçti.
 - `npm run verify -- --live yard`: yayındaki dosyalar depodakiyle aynı. Harita, günün treni ve Goods Yard 1280 × 800, 390 × 844 ve 568 × 320 boyutlarında 3D oynandı.
-- Canlı sitede ayrıca iki inceleme adımı yinelendi: eski sekmede sesi değiştirmek bekleyen treni silmedi, yanlış yapılan 1/5 + 2/5'ten sonra Show me 2/7 + 3/7'yi anlattı.
+- İki inceleme adımı bu sürümde canlıda yinelendi: eski sekmede sesi değiştirmek bekleyen treni silmedi, yanlış yapılan 4/11 + 2/11'den sonra Show me 2/7 + 3/7'yi anlattı.
 - 4. bulgunun örneği canlı sitenin kendi koduyla yinelendi: ilk gün bir yanlış, ikinci gün dokuz hızlı doğru konuyu artık "Going well" yapmıyor, üçüncü gündeki hızlı doğru yapıyor.
 - 5. bulgu için canlıda 08.05 saatinin etiketi okundu: "A clock. The short hand is just past 8. The long hand points to 1".
 - Goods Yard canlıda gerçek fare tıklamalarıyla 568 × 320 boyutunda beş işlem oynandı: 50 mil verdi, tuşların üstü açıktı, hata çıkmadı. Bir pencerede Goods Yard oynamak, ötekinde bekleyen günün trenini silmedi. Kart yalnızca Year 2, 3 ve 4'te görünüyor.
-- Goods Yard yayından önce 1280 × 800, 390 × 844 ve 320 × 568 boyutlarında da aynı biçimde oynandı.
+- Goods Yard yayından ve miller eklenmeden önce 1280 × 800, 390 × 844 ve 320 × 568 boyutlarında da aynı biçimde oynandı.
 - İki tarayıcı testi yavaş bilgisayarda ya da belirli sorularda rastgele kırmızı oluyordu. Hata testlerdeydi, [PR 19](https://github.com/burakata/number-line-railway/pull/19) ile düzeldi.
 
 ## Bilinen sınırlar
