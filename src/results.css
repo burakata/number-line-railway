@@ -1,0 +1,45 @@
+/* The page after a game, and the engine shed. */
+
+[data-view="results"] .scene { height: clamp(170px, 28vh, 300px); }
+.results {
+  max-width: 1120px; margin: 0 auto 32px; padding: 30px clamp(20px, 4vw, 44px) 36px; width: calc(100% - 32px);
+  display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px 48px; background: #fff; border-radius: 20px;
+  box-shadow: 0 18px 50px rgb(8 14 40 / .38);
+}
+.results h2 { font-size: clamp(32px, 4vw, 46px); outline: 0; box-shadow: none; }
+.results .lead { font-size: 21px; margin-top: 8px; }
+.treat {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; background: var(--ink); color: #fff;
+  border-radius: 14px; padding: 16px 20px; margin-top: 18px;
+}
+.treat h3 { color: var(--yellow); font-size: 25px; margin-bottom: 4px; }
+.treat .go { flex: none; }
+.facts { margin-top: 18px; border-top: 3px solid var(--ink); }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 2px solid var(--rule); }
+.facts dd { font-weight: 700; text-align: right; }
+.review h3 { font-size: 24px; margin-bottom: 10px; }
+.review ul { list-style: none; padding: 0; }
+.review li { background: var(--page); padding: 9px 16px; margin-bottom: 6px; font-size: 21px; font-weight: 600; border-radius: 10px; }
+.review .frac > :first-child { border-width: 2px; }
+.review .frac { font-size: .8em; }
+.unlock { background: var(--ink); color: #fff; padding: 16px 20px; border-radius: 14px; margin-bottom: 20px; }
+.unlock canvas { width: 100%; height: 92px; margin-top: 10px; display: block; background: #CFE3FF; border-radius: 8px; }
+.unlock h3 { color: var(--yellow); }
+.trains { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.trains button { text-align: left; background: var(--page); border: 4px solid transparent; border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.trains button[aria-pressed="true"] { border-color: var(--ink); background: #FFF3B8; }
+.trains button:disabled { cursor: default; }
+.trains button:disabled canvas { filter: brightness(0); opacity: .22; }
+.trains canvas { width: 100%; height: 58px; display: block; margin-bottom: 8px; }
+.trains b { font: 400 20px/1.2 var(--display); display: block; }
+.trains span { font-size: 16px; }
+
+@media (max-width: 900px) {
+  .results { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) and (min-height: 501px), (max-width: 480px) {
+  [data-view="results"] .scene { height: 22vh; }
+  .treat { flex-direction: column; align-items: stretch; gap: 12px; }
+  .trains { grid-template-columns: minmax(0, 1fr); }
+}

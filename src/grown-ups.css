@@ -1,0 +1,31 @@
+/* The grown-ups' page. */
+
+.grown .wide { grid-column: 1 / -1; }
+.grown h3 { font-size: 24px; margin: 22px 0 8px; }
+.grown h3:first-child { margin-top: 0; }
+.grown ul, .grown ol { list-style: none; padding: 0; margin: 0; }
+.fine { font-size: 15px; color: var(--soft); margin-top: 8px; }
+.asks li {
+  display: flex; justify-content: space-between; background: var(--page); border-radius: 10px; padding: 9px 16px;
+  margin-bottom: 6px; font-size: 22px; font-weight: 600;
+}
+.asks b { color: var(--good); }
+.days { display: flex; gap: 6px; height: 104px; margin-top: 12px !important; }
+.days li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: 14px; min-width: 0; }
+.days i { width: 100%; max-width: 26px; background: #B9C6E6; border-radius: 4px 4px 0 0; position: relative; flex: 0 1 auto; min-height: 2px; }
+.days u { position: absolute; inset: auto 0 0; background: var(--ink); }
+.days li { height: 100%; }
+.days i { margin-top: auto; }
+.days span { flex: none; }
+.states li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 2px solid var(--rule); }
+.states b { font-size: 15px; padding: 3px 10px; border-radius: 8px; white-space: nowrap; }
+.grid { border-collapse: separate; border-spacing: 3px; width: 100%; table-layout: fixed; text-align: center; }
+.grid th, .grid thead td { font: 400 17px/1 var(--display); }
+.grid td { height: 36px; border-radius: 6px; font-weight: 700; }
+.s-quick { background: #1F7048; color: #fff; }
+.s-slow, .s-started { background: #FFE38A; color: var(--ink); }
+.s-tricky { background: #B3261E; color: #fff; }
+.s-new { background: var(--page); color: var(--soft); }
+.key { display: grid; gap: 6px; margin-top: 14px !important; }
+.key li { display: flex; align-items: center; gap: 10px; }
+.key i { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font-style: normal; font-weight: 700; flex: none; }
