@@ -22,7 +22,7 @@
   // note: what has just happened, in a box under the buttons.
   function people(note, bad) {
     const list = book.players(), more = list.length > 1;
-    return `<div id="copies"><h3>Players</h3><ul class="people">${list.map((p) => `<li>${badge(p.picture)}<div><b>${p.name}</b><p>${has(p.sum)}. ${p.sum.last === null ? '' : `Last played: ${when(p.sum.last)}.`}</p></div>
+    return `<div id="copies"><h3>Players</h3><ul class="people">${list.map((p) => `<li>${badge(p.picture)}<div><b>${p.name}</b><p>${has(p.sum)}. ${p.sum.last === null ? '' : `Last recorded practice: ${when(p.sum.last)}.`}</p></div>
         <div class="does"><button type="button" class="linkish" data-copy="${p.picture}">Save a copy<span class="sr"> of ${p.name}</span></button><button type="button" class="linkish" data-change="${p.picture}">Change picture<span class="sr"> of ${p.name}</span></button>${more ? `<button type="button" class="linkish" data-remove="${p.picture}">Remove<span class="sr"> ${p.name}</span></button>` : ''}</div></li>`).join('')}</ul>
         <p class="fine">Players have pictures instead of names, so nothing here says who a child is.</p></div>
       <div class="copies"><h3>Keep a copy</h3><p>Progress is kept in this browser only. Clearing the browser's data deletes it. On an iPad or iPhone, Safari may delete it after 7 days of use without a visit to the game.</p><p>A copy is a small file. Keep it somewhere safe and put it back here, or on another device.</p>
@@ -62,15 +62,16 @@
     if (p.can.includes('replace')) options.push(option('replace', 'Use the one in the file', p.newer === 'here' ? 'What is here is newer. It will be lost.' : 'What is here now will be lost.'));
     if (p.can.includes('add')) options.push(h ? option('add', 'Keep both', 'The one in the file becomes one more player.') : option('add', 'Bring this player back', '', true));
     return `<div class="both"><h3>${badge(p.picture)}${nameOf(p.picture)}</h3><table><thead><tr><td></td><th scope="col">In the file${tag('file')}</th>${h ? `<th scope="col">Here now${tag('here')}</th>` : ''}</tr></thead>
-      <tbody>${line('Last played', (s) => when(s.last))}${line('Miles', (s) => fmt(s.miles))}${line('Stations open', (s) => s.stations)}${line('Kinds of stone', (s) => s.stones)}</tbody></table>
+      <tbody>${line('Last recorded practice', (s) => when(s.last))}${line('Miles', (s) => fmt(s.miles))}${line('Stations open', (s) => s.stations)}${line('Kinds of stone', (s) => s.stones)}</tbody></table>
       <fieldset><legend class="sr">What to do with ${nameOf(p.picture)}</legend>${p.same ? '<p>Both are the same. There is nothing to put back.</p>' : options.join('')}${p.can.length ? '' : `<p class="fine">${Save.SAY.many} Remove one first to bring this one back.</p>`}</fieldset></div>`;
   }
   const chosen = () => Object.fromEntries([...main.querySelectorAll('.both input:checked')].filter((i) => i.value).map((i) => [i.name, i.value]));
   const ready = () => { const b = main.querySelector('[data-put]'); if (b) b.disabled = !Object.keys(chosen()).length; };
   function putBack() {
     if (apart()) return Game.trouble(); // what is played here would be dropped
-    const got = book.putBack(plan, chosen());
+    const choice = chosen(), got = book.putBack(plan, choice);
     if (!got.ok) return Game.report(`<b>Nothing was changed.</b>${got.say}`, true);
+    for (const id of [...Object.keys(choice).filter((id) => choice[id] === 'replace'), ...got.added.map((x) => x.picture)]) Game.dropVisit(id);
     take(book.load().save);
     const moved = got.added.filter((x) => x.from !== x.picture).map((x) => ` The one from the file now has the ${nameOf(x.picture).toLowerCase()} as its picture.`);
     Game.report(`<b>The copy is back.</b>${moved.join('')}`);

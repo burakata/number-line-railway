@@ -1,16 +1,33 @@
-# İki incelemeye yanıtlar
+# Üç incelemeye yanıtlar
 
-**24 Aralık 2026, Claude.** Bu belge [23 Aralık](ilk-oyun-incelemesi-2026-12-23.md) ve [24 Aralık](oyun-incelemesi-2026-12-24.md) incelemelerindeki her konu için ne yapıldığını, nerede olduğunu ve nasıl denetlenebileceğini söyler. Yeni bir inceleme buradan başlayabilir.
+**24 Aralık 2026, Claude.** Bu belge [23 Aralık](ilk-oyun-incelemesi-2026-12-23.md) ve [24 Aralık](oyun-incelemesi-2026-12-24.md) incelemelerindeki ve [Goods Yard incelemesindeki](goods-yard-live-review-2026-12-24.md) her konu için ne yapıldığını, nerede olduğunu ve nasıl denetlenebileceğini söyler. Yeni bir inceleme buradan başlayabilir.
 
 Raporlar yazıldıkları günün kaydıdır, içlerindeki puanlar ve bulgular değiştirilmedi.
 
 ## İncelenecek sürüm
 
-- **Oyun:** https://number-line-railway.netlify.app, [`e21bd74`](https://github.com/burakata/number-line-railway/tree/online-2026-12-24-goods-yard) (etiket `online-2026-12-24-goods-yard`). İki incelemenin düzeltmelerini ve Goods Yard'ı içerir. `main` dalında sonradan yalnızca notlar değişti.
+- **Oyun:** https://number-line-railway.netlify.app, [`e21bd74`](https://github.com/burakata/number-line-railway/tree/online-2026-12-24-goods-yard) (etiket `online-2026-12-24-goods-yard`). İlk iki incelemenin düzeltmelerini ve Goods Yard'ı içerir. Üçüncü incelemenin düzeltmeleri henüz yayında değil.
 - **Karşılaştırmak için:** ilk incelemenin sürümü [`2c059da`](https://github.com/burakata/number-line-railway/tree/2c059da), ikincinin sürümü [`d6e6413`](https://github.com/burakata/number-line-railway/tree/d6e6413), Goods Yard'dan önceki son sürüm [`f40f352`](https://github.com/burakata/number-line-railway/tree/online-2026-12-24-review-fixes).
-- **İncelemelerden sonra eklenen:** [Goods Yard](#goods-yard). Henüz hiçbir dış inceleme görmedi.
+- **İncelemelerden sonra eklenen:** [Goods Yard](#goods-yard). Üçüncü inceleme onu inceledi.
 
-**Durum sözcükleri.** *Yapıldı*: oyunda, yayında ve testi var. *Kısmen*: bir bölümü yapıldı, eksiği yazıyor. *Yapılmadı*: istendi, sırada. *Yapmıyoruz*: şimdilik bilerek dışarıda.
+**Durum sözcükleri.** *Yapıldı*: oyunda, yayında ve testi var. *Düzeltildi, yayında değil*: kodda ve testi var, Burak yayınlayınca siteye geçer. *Kısmen*: bir bölümü yapıldı, eksiği yazıyor. *Yapılmadı*: istendi, sırada. *Yapmıyoruz*: şimdilik bilerek dışarıda.
+
+## Üçüncü inceleme, Goods Yard, 24 Aralık
+
+[Raporun](goods-yard-live-review-2026-12-24.md) altı bulgusu da canlı sitede yinelendi ve gerçekti. Her düzeltmenin, düzeltmeden önce kırmızı olan bir testi var. Mil, seviye sayısı ve ziyaret uzunluğu değişmedi.
+
+| Bulgu | Durum | Ne değişti | Nerede | Denetleyen test |
+| --- | --- | --- | --- | --- |
+| 1. Aynı ipucunu yeniden okumak sonraki işlemi kolaylaştırıyor | Düzeltildi, yayında değil | Bir yönerge bir işlemde bir kez sayılır. Dört kez basmak iki kez basmakla aynıdır. Adımı yapıp geri almak da yeniden saydırmaz. H tuşunu basılı tutmak bir kez sorar. Üç ayrı adımda tam yardım işlemi yine zor sayar | [yard.js](../src/yard.js), [game/yard.js](../src/game/yard.js) | [yard.test.js](../tests/yard.test.js) "help:" ile başlayanlar, [tests/browser/yard.js](../tests/browser/yard.js) "reading one hint again" |
+| 2. Başka seviyenin işlemi yükselmeye sayılıyor | Düzeltildi, yayında değil | İşlem 10 milini her zaman verir. Seviyeyi yalnızca kayıttaki seviyeyle aynıysa etkiler. Sonraki işlem güncel seviyeden gelir | [game/yard.js](../src/game/yard.js) | [tests/browser/yard.js](../tests/browser/yard.js) "a sum from another level", iki yönde |
+| 3. Övgü doğru değil | Düzeltildi, yayında değil | Yazı artık yalnızca "Harder sums come next." Kural aynı kaldı, onu olduğundan sıkı anlatan notlar düzeltildi | [game/yard.js](../src/game/yard.js), [20. karar](decisions/active.md) | [tests/browser/yard.js](../tests/browser/yard.js) "going up after a hint or a mistake" |
+| 4. Undo sayıyı siliyor ama onayı tutuyor | Düzeltildi, yayında değil | Erken verilen doğru cevap Undo'dan sonra kutuda kalır. Ardından yanlış sayı gönderilirse onay kalkar ve doğru sayı yeniden istenir. Mil bir kez verilir | [yard.js](../src/yard.js), [game/yard.js](../src/game/yard.js) | [yard.test.js](../tests/yard.test.js) ve [tests/browser/yard.js](../tests/browser/yard.js) "an early right answer" |
+| 5. Kopya geri yüklenince ziyaret sayacı sürüyor | Düzeltildi, yayında değil | Dosya bir oyuncunun kaydının yerine geçince o oyuncunun ziyareti biter: ilk nokta, yeni işlem, dosyadaki seviye ve mil. Haritaya bakmak, vazgeçmek ya da başka oyuncuyu geri yüklemek işlemi bozmaz | [copies.js](../src/game/copies.js), [game/yard.js](../src/game/yard.js) | [tests/browser/yard.js](../tests/browser/yard.js) "a copy put back", "a copy of another player" |
+| 6. Veli bütün bir ziyareti göremeyebilir | Düzeltildi, yayında değil | Kayıtlı alıştırması olmayan oyuncunun sayfası, Goods Yard'ın mil verdiğini ama burada görünmediğini ve sayfayı neyin doldurduğunu söyler. "Last played" yerine "Last recorded practice" yazar. Goods Yard konulara yine katılmaz | [grown-ups.js](../src/game/grown-ups.js), [copies.js](../src/game/copies.js), [players.css](../src/players.css) | [players.js](../tests/browser/players.js) "grown-ups: a player without recorded practice", "the players' pages fit" |
+
+Kanıt: `npm test` 128, `npm run test:browser` 101 test. Hepsi hem GitHub'da hem bu bilgisayarda geçti.
+
+Raporun oyun önerileri (yazılı toplam dolmadan önce tahmin sormak, beşinci işlemden sonra teslim sahnesi) yapılmadı: önce bir çocuğun oynaması bekleniyor.
 
 ## İkinci inceleme, 24 Aralık
 
@@ -96,10 +113,10 @@ Aynı incelemedeki üç oyun önerisi:
 | --- | --- |
 | Nerede | Year 2, 3 ve 4'ün ana ekranında dördüncü kart |
 | Ziyaret | 5 işlem. Haritaya her an dönülür. Yarım işlem oyun açık kaldıkça bekler, sayfa yenilenince beklemez |
-| Seviye | Üst üste 3 yardımsız ve yanlışsız işlem zorlaştırır, üst üste 2 çok zorlanılan işlem kolaylaştırır. Sınıfa göre değil, oyuncuya göre saklanır |
+| Seviye | 3 temiz işlem zorlaştırır, üst üste 2 çok zorlanılan işlem kolaylaştırır. Temiz: yanlış cevap yok ve ipucunun ne yapılacağını söyleyen ikinci adımı açılmadı. Arada biraz yardım almak ya da bir yanlış yapmak birikeni silmez, yani üçünün üst üste olması gerekmez. Çok zorlanılan bir işlem sayımı baştan başlatır. Sınıfa göre değil, oyuncuya göre saklanır |
 | Mil | Biten her işlem 10 mil, yardım alınsa da |
 | Yanlış cevap | Yazılan sayının kaç palet ve kasa edeceği, sahadaki yükle yan yana söylenir |
-| Bilerek yok | İstasyon ışığı yakmaz ve veli sayfasında görünmez |
+| Bilerek yok | İstasyon ışığı yakmaz ve veli sayfasındaki konulara katılmaz. Alıştırması olmayan oyuncunun sayfası bunu söyler (henüz yayında değil) |
 
 **Nerede.** Kurallar [yard.js](../src/yard.js), ekran [game/yard.js](../src/game/yard.js) ve [yard-art.js](../src/game/yard-art.js), görünüm [yard.css](../src/yard.css), kayıt [save.js](../src/save.js).
 
@@ -130,7 +147,7 @@ Aynı incelemedeki üç oyun önerisi:
 
 En yararlı bakış, testlerin göremediği yerlerdir. Öncelik sırasıyla:
 
-1. **Goods Yard.** Dışarıdan hiç incelenmedi. Eldeli işlemlere ulaşmak için önce üç işlemi yardımsız ve yanlışsız bitirin. Sonra 47 + 36 gibi işlemleri bilerek yanlış sırada yapın. Oyun nedenini anlaşılır söylüyor mu, ipucu fazla mı yardım ediyor, seviyeler doğru zamanda mı değişiyor?
+1. **Goods Yard.** Üçüncü incelemenin altı düzeltmesini yeniden deneyin. Eldeli işlemlere ulaşmak için önce üç işlemi yardımsız ve yanlışsız bitirin. Sonra 47 + 36 gibi işlemleri bilerek yanlış sırada yapın. Oyun nedenini anlaşılır söylüyor mu, ipucu fazla mı yardım ediyor, seviyeler doğru zamanda mı değişiyor?
 2. **Kayıt.** İki pencerede, iki oyuncuyla, kopyayı geri yüklerken ilerleme kaybettirmeyi deneyin.
 3. **Açıklamalar.** Year 3 ve 4'ün 12 konusunda bilerek yanlış yapın. Açıklama, resim ve Show me aynı soruyu anlatıyor mu, bir çocuk anlar mı?
 4. **Dokunma.** Küçük ekranlarda gerçek işaretçiyle basın. Test yardımcısı cevapları düğmenin `click()` yöntemiyle verir, üstünü örten bir şeyi göremez.

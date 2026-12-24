@@ -28,6 +28,7 @@ module.exports = (t) => {
     return swaps;
   }
   const write = async (G, n) => { if (!await G.page.isVisible('[data-press="1"]')) await G.page.click('[data-write]'); for (const k of String(n)) await G.page.click(`[data-press="${k}"]`); await G.page.click('[data-press=go]'); };
+  // A wrong number for any sum is 0: every answer is more than 1, and 5 can be right.
   const whole = async (G) => { await work(G); await write(G, (await look(G)).answer); await G.page.waitForSelector('[data-next]'); };
 
   t.test('yard: the poster is there in Years 2, 3 and 4 and nowhere else', async (t) => {
@@ -79,6 +80,18 @@ module.exports = (t) => {
     assert.doesNotMatch(await says(G), /easier|harder/i); await G.page.click('[data-next]'); assert.equal((await look(G)).level, 1);
   });
 
+  t.test('yard: reading one hint again costs nothing more, and holding H down asks once', async (t) => {
+    const G = await open(t, { save: track(2) }); await enter(G);
+    for (let i = 0; i < 4; i++) await G.page.click('[data-hint]'); assert.equal(await G.page.locator('.lit').count(), 2); await whole(G); assert.deepEqual((await G.saved()).yard, { level: 2, good: 0, hard: 0 });
+    await G.page.click('[data-next]'); for (let i = 0; i < 4; i++) await G.page.keyboard.down('h'); await G.page.keyboard.up('h');
+    assert.equal(await G.page.locator('.lit').count(), 1, 'still the first step of the hint'); await whole(G); assert.deepEqual((await G.saved()).yard, { level: 2, good: 1, hard: 0 });
+  });
+
+  t.test('yard: going up after a hint or a mistake is not called a row without help', async (t) => {
+    const G = await open(t, { save: track(0, 1) }); await enter(G); await write(G, 0); await whole(G); await G.page.click('[data-next]'); await whole(G); await G.page.click('[data-next]');
+    await G.page.click('[data-hint]'); await whole(G); assert.equal((await G.saved()).yard.level, 1); assert.match(await says(G), /You earned 10 miles\.\s+Harder sums come next\.$/); assert.doesNotMatch(await says(G), /in a row|no help/i);
+  });
+
   t.test('yard: three clean sums go up a level, five are a visit, and the level is there after a reload', async (t) => {
     const G = await open(t, { save: track(0) }); await enter(G);
     for (let i = 1; i <= 5; i++) {
@@ -103,6 +116,27 @@ module.exports = (t) => {
     const s = await G.saved(); assert.deepEqual([s.miles, s.yard], [660, { level: 1, good: 2, hard: 0 }]);
   });
 
+  t.test('yard: a sum from another level gives its miles and leaves the level alone, whichever of the two is higher', async (t) => {
+    for (const [from, to, mistakes] of [[track(0, 2), 1, 0], [track(2, 0, 1), 1, 3]]) {
+      const G = await open(t, { save: { miles: 640, ...from } }); await enter(G); const W = await open(t, { beside: G }); await enter(W);
+      for (let i = 0; i < mistakes; i++) await write(W, 0); await whole(W); assert.deepEqual((await G.saved()).yard, { level: to, good: 0, hard: 0 });
+      await G.page.waitForFunction((to) => Game.state.save.yard.level === to, to); await G.page.bringToFront(); assert.equal((await look(G)).level, from.yard.level); // Chrome slows a window behind another one down
+      await whole(G);
+      const s = await G.saved(); assert.deepEqual([s.miles, s.yard], [660, { level: to, good: 0, hard: 0 }]); assert.doesNotMatch(await says(G), /Harder/);
+      await G.page.click('[data-next]'); assert.equal((await look(G)).level, to); await whole(G); assert.deepEqual((await G.saved()).yard, { level: to, good: 1, hard: 0 });
+    }
+  });
+
+  t.test('yard: an early right answer stays in the box after Undo, and a wrong one after it means writing it again', async (t) => {
+    const G = await open(t, { save: { miles: 640, ...track(0) } }), miles = async () => (await G.saved()).miles, first = async () => { const { op } = await look(G); await move(G, ...(op === '+' ? ['train0', 'yard0'] : ['yard0', 'train0'])); };
+    const early = async () => { const { answer } = await look(G); await write(G, answer); assert.match(await says(G), /is right\. Now make the yard show it/); await first(); await G.page.click('[data-undo]'); assert.equal(await G.page.textContent('.slot'), String(answer), 'it still counts, so it is still there'); return answer; };
+    await enter(G); await early(); assert.equal(await miles(), 640); await work(G); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 650); await G.page.click('[data-next]');
+    const answer = await early(); await write(G, answer + 1); assert.match(await says(G), /Not yet/); assert.equal(await G.page.textContent('.slot'), ''); await work(G);
+    assert.equal((await look(G)).over, false); assert.match(await says(G), /Now write the answer/); assert.equal(await miles(), 650);
+    await write(G, answer); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 660); await G.page.click('[data-next]');
+    const same = await early(); await write(G, same); assert.match(await says(G), /is right/, 'written again, not behind the one that was there'); await work(G); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 670);
+  });
+
   t.test('yard: the miles of a sum can open a new train, and the yard says so once', async (t) => {
     const G = await open(t, { save: { miles: 890, ...track(0, 2) } }); await enter(G); await whole(G); assert.match(await says(G), /New train: Bluebell\. It is waiting in the engine shed/);
     await G.page.click('[data-next]'); await whole(G); assert.doesNotMatch(await says(G), /New train/); assert.equal((await G.saved()).miles, 910);
@@ -121,6 +155,31 @@ module.exports = (t) => {
     await G.run(() => { const book = Save.open(localStorage); book.add('bell'); book.choose('bell'); book.store({ ...Save.fresh(), year: 2, met: true, sound: false }); book.choose('engine'); });
     await G.page.click('#driverButton'); await G.page.click('[data-drive=bell]'); await enter(G); assert.deepEqual([(await look(G)).level, (await look(G)).at], [0, 0]); await whole(G);
     assert.deepEqual(await G.run(() => { const book = Save.open(localStorage); return ['engine', 'bell'].map((id) => { const { yard, miles } = book.choose(id).save; return [yard, miles]; }); }), [[{ level: 4, good: 0, hard: 0 }, 650], [{ level: 0, good: 1, hard: 0 }, 10]]);
+  });
+
+  // Puts a file back by the buttons a grown-up would use. choice null: looks at both sides and cancels.
+  const restore = async (G, text, choice) => {
+    await G.page.click('#main [data-act=report]'); const [box] = await Promise.all([G.page.waitForEvent('filechooser'), G.page.click('.copies [data-file]')]); await box.setFiles({ name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await G.page.waitForSelector('.both'); if (choice) { await G.page.check(`input[value=${choice}]`); await G.page.click('[data-put]'); assert.match(await G.page.innerText('.copies .said'), /The copy is back/); } else await G.page.click('main [data-act=report]');
+    await G.page.click('[data-act=home]'); await G.page.waitForSelector('.posters');
+  };
+  const map = async (G) => { await G.page.click('.out'); await G.page.waitForSelector('.posters'); }, copyOf = (G, id) => G.run((id) => Save.open(localStorage).copy([id]).text, id);
+
+  t.test('yard: a copy put back over this player starts a new visit, from a sum left half way and from a finished one', async (t) => {
+    const G = await open(t, { save: { miles: 80, ...track(1) } }); await enter(G); await whole(G); const text = await copyOf(G, 'engine');
+    await G.page.click('[data-next]'); await whole(G); await G.page.click('[data-next]'); await move(G, 'train0', 'yard0'); const half = await look(G); assert.equal(half.at, 2);
+    await map(G); await restore(G, text, null); await enter(G); assert.deepEqual(await look(G), half, 'cancelled: the sum is still there');
+    const fresh = async () => { const s = await look(G); assert.deepEqual([s.at, s.level, s.over, s.typed, s.train.some((x) => x.moved)], [0, 1, false, '', false]); assert.equal(await G.page.getAttribute('.count-of', 'aria-label'), 'Sum 1 of 5'); const { miles, yard } = await G.saved(); assert.deepEqual([miles, yard], [90, { level: 1, good: 1, hard: 0 }]); };
+    await map(G); await restore(G, text, 'replace'); await enter(G); await fresh();
+    await whole(G); assert.equal((await G.saved()).miles, 100); await map(G); await restore(G, text, 'replace'); await enter(G); await fresh();
+  });
+
+  t.test('yard: a copy of another player leaves the visit alone, and one that takes the place of a player who has not started does not', async (t) => {
+    const G = await open(t, { save: { miles: 80, ...track(1) } }); await G.run(() => { const book = Save.open(localStorage); book.add('bell'); book.choose('bell'); book.store({ ...Save.fresh(), year: 2, met: true, sound: false, miles: 140 }); book.choose('engine'); }); const bell = await copyOf(G, 'bell');
+    await G.run(() => { const book = Save.open(localStorage); book.choose('bell'); book.store({ ...book.load().save, miles: 150 }); book.choose('engine'); });
+    await enter(G); await whole(G); await G.page.click('[data-next]'); await move(G, 'train0', 'yard0'); const half = await look(G); await map(G); await restore(G, bell, 'replace'); await enter(G); assert.deepEqual(await look(G), half);
+    const N = await open(t); await enter(N); await write(N, 0); await map(N); await restore(N, JSON.stringify({ ...JSON.parse(bell), players: [{ picture: 'engine', save: JSON.parse(bell).players[0].save }] }), 'add'); assert.match(await N.page.innerText('#shedButton'), /140 miles/);
+    await enter(N); await whole(N); assert.deepEqual((await N.saved()).yard, { level: 0, good: 1, hard: 0 }, 'a new sum: the mistake was made in the visit before');
   });
 
   t.test('yard: a player removed in another window leaves the yard, so the sum is nobody else\'s', async (t) => {

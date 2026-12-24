@@ -13,7 +13,7 @@
     const date = (d, o) => new Date(d * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
     const played = p.days.filter((d) => d.asked), asked = played.reduce((n, d) => n + d.asked, 0), most = Math.max(24, ...p.days.map((d) => d.asked));
     const title = !p.played ? 'Nothing to show yet' : p.table ? `Work on the ${p.table} times table` : p.skill ? `Work on: ${p.skill.name.toLowerCase()}` : p.home.length ? 'Nearly there' : 'Going well';
-    const lead = !p.played ? 'Play for a day or two and this page fills up.' : p.table ? 'More mistakes come from it than from any other table.' : p.skill ? rich(p.skill.tip) : p.home.length ? 'All right lately. A few still need another go.' : 'No mistakes are waiting to come back.';
+    const lead = !p.played ? "Today's train or Practice fills this page. The Goods Yard earns miles, but it does not show here." : p.table ? 'More mistakes come from it than from any other table.' : p.skill ? rich(p.skill.tip) : p.home.length ? 'All right lately. A few still need another go.' : 'No mistakes are waiting to come back.';
     body.dataset.year = y;
     show('results', `<section class="results grown"><div class="wide"><h2 tabindex="-1" id="resultTitle">${title}</h2><p class="lead">${lead}</p>${Game.many() ? `<p>For the player with the ${nameOf(book.now).toLowerCase()}.</p>` : ''}</div>
       ${p.played ? Game.week(state.save.know, y) : ''}
