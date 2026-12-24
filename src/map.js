@@ -39,7 +39,10 @@
     mine: { title: 'Choose stations', about: 'The rocks in the mine will use only these.' },
   };
 
-  function create({ look, games, today, choose, toMine, rich, picture, say }) {
+  const YARD = [1, 2, 3]; // the Goods Yard is for Years 2 to 4, where sums are written in columns
+
+  // yard: the picture on the Goods Yard's poster
+  function create({ look, games, today, choose, toMine, rich, picture, yard, say }) {
     let page = null, map, desk, L, view = 'choices', then = 'practice', at = null; // at: the station that is open below the map
     const find = (s) => page.querySelector(s), stop = (n) => L.stops.find((s) => s.n === n);
     const names = () => L.picks.map((n) => stop(n).name);
@@ -104,9 +107,10 @@
 
     /* ---------- Under the map ---------- */
     const VIEWS = {
-      choices: () => `<div class="menu">${today()}<div class="posters">
+      choices: () => `<div class="menu${YARD.includes(L.year) ? ' four' : ''}">${today()}<div class="posters">
         <button type="button" class="poster rubies" data-mode="mine"><span class="art"></span><strong>Gem mine</strong><span class="sub">${L.gems}</span></button>
-        <button type="button" class="poster calm" data-mix="practice"><span class="art" aria-hidden="true"><span class="slip">${rich(SLIPS[L.year], SLOT)}</span></span><strong>Practice</strong><span class="sub">No clock</span></button>
+        <button type="button" class="poster calm" data-mix="practice"><span class="art" aria-hidden="true"><span class="slip">${rich(SLIPS[L.year], SLOT)}</span></span><strong>Practice</strong><span class="sub">No clock</span></button>${YARD.includes(L.year) ? `
+        <button type="button" class="poster goods-yard" data-act="yard"><span class="art">${yard}</span><strong>Goods Yard</strong><span class="sub">Big sums</span></button>` : ''}
         <button type="button" class="poster fast" data-open="games"><span class="art"><span class="watch">${games[1].icon}</span></span><strong>Fast games</strong><span class="sub">With a clock</span></button></div></div>`,
 
       station() {

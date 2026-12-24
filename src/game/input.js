@@ -4,7 +4,7 @@
 
   const {
     main, body, state, scene, $, store, landing, story, telling, home, chooser, start, choose, press, submit,
-    startBonus, gems, exhibit, anotherFact, report, showMe, play, drivers, pause,
+    startBonus, gems, exhibit, anotherFact, report, showMe, play, drivers, pause, yard,
   } = Game;
 
   main.addEventListener('click', (e) => {
@@ -22,6 +22,7 @@
     else if (b.dataset.lesson) showMe(+b.dataset.lesson, b.closest('.note') && state.run.q);
     else if (b.dataset.act === 'coal') startBonus();
     else if (b.dataset.act === 'gems') gems();
+    else if (b.dataset.act === 'yard') yard();
     else if (b.dataset.gem) exhibit(b.dataset.gem);
     else if (b.dataset.act === 'fact') anotherFact();
     else if (b.dataset.act === 'play') play();
@@ -36,7 +37,7 @@
     else if (b.dataset.act === 'next') telling().next();
     else if (b.dataset.act === 'skip') telling().end();
     else if (b.dataset.act === 'hear') telling().hear();
-    else if (b.dataset.act === 'home') home(body.dataset.view === 'gems' && '[data-mode=mine]');
+    else if (b.dataset.act === 'home') home({ gems: '[data-mode=mine]', yard: '[data-act=yard]' }[body.dataset.view]);
   });
 
   function tapped(b) {

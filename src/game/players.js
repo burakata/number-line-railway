@@ -96,7 +96,8 @@
     else if (view === 'home' || view === 'gems') {
       if (got.gone) play(); else if (now.year === null || view === 'home' && was.year !== now.year) home();
       else if (view === 'home') railway.again(); else if (JSON.stringify(was.gems) !== JSON.stringify(now.gems)) gems();
-    } else if (got.gone && view === 'drivers') drivers(after);
+    } else if (got.gone && view === 'yard') play(); // a sum finished now would be somebody else's
+    else if (got.gone && view === 'drivers') drivers(after);
     else if (got.gone && view === 'results') Game.report();
   }
   window.addEventListener('storage', catchUp);

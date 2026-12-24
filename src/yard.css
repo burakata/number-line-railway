@@ -1,0 +1,133 @@
+/* The Goods Yard (src/game/yard.js). Everything stands under .goods, because other pages have a .line and a .count of their own.
+   --n: how many columns the sum has. --d: the size of a digit in the written sum. */
+[data-view="yard"] { height: 100vh; height: 100svh; min-height: 0; background: var(--night); user-select: none; -webkit-user-select: none; }
+[data-view="yard"] .scene { display: none; } [data-view="yard"] main { display: flex; }
+.goods {
+  --line: #245FA6; /* the first number is blue in every year */
+  flex: 1; min-width: 0; min-height: 560px; max-width: 1500px; margin: 0 auto; padding: 16px clamp(12px, 2.2vw, 32px) 18px;
+  display: grid; gap: 14px; grid-template: "top written" auto "says written" auto "place written" 1fr "place pad" auto / minmax(0, 1fr) 340px;
+}
+.goods[data-columns="2"] { --n: 2; } .goods[data-columns="3"] { --n: 3; }
+
+/* The sum, where it is in the visit, and the way out */
+.goods .top { grid-area: top; display: flex; align-items: center; gap: 10px 14px; min-width: 0; }
+.goods .sum { font-size: 50px; line-height: 1.1; color: #fff; white-space: nowrap; order: 1; outline: 0; box-shadow: none; }
+.goods .slot { color: var(--ink); height: 1.2em; min-width: 2.1em; font: inherit; line-height: 1; border-color: var(--yellow); }
+.goods .slot.many { font-size: .8em; } .goods .is-right .slot { color: #fff; }
+.goods .tools { display: flex; gap: 8px; order: 3; } .goods .tool { background: #2A376D; min-height: 48px; font-size: 18px; }
+.goods .out { padding: 0 18px 0 14px; display: inline-flex; align-items: center; gap: 9px; } .goods .out svg { width: 11px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.goods .tool:disabled { opacity: .45; cursor: default; background: #2A376D; color: #fff; }
+.goods .count-of { display: flex; gap: 6px; order: 2; margin-left: auto; } .goods .count-of i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #97A3CF; }
+.goods .count-of .in { background: var(--yellow); border-color: var(--yellow); } .goods .count-of .on { background: #fff; border-color: #fff; }
+@media (hover: hover) { .goods .tool:not(:disabled):hover { background: var(--yellow); color: var(--ink); } }
+
+/* What there is to know now */
+.goods .says { grid-area: says; background: var(--cream); outline: 3px solid var(--ink); outline-offset: -8px; padding: 12px 26px; height: 100px; display: flex; flex-direction: column; justify-content: center; font: 600 23px/1.4 var(--text); }
+.goods .says p { text-wrap: balance; } .goods .amount { white-space: nowrap; } .goods .amount b { font: 400 1.15em/1 var(--display); }
+.goods .mini { height: 1.05em; width: auto; vertical-align: -.16em; overflow: visible; }
+
+/* The yard: the train above, the ground with its columns below */
+.goods .place { grid-area: place; position: relative; overflow: hidden; border-radius: 18px; display: grid; grid-template-rows: minmax(0, 32fr) 14px minmax(0, 68fr); background: linear-gradient(#4F7FD9, #FFD0A8 36%, #FFD0A8); touch-action: none; min-height: 0; }
+.goods .town { position: absolute; left: 0; width: 100%; height: 30%; top: 5%; }
+.goods .line { display: grid; grid-template-columns: clamp(62px, 12%, 124px) repeat(var(--n), minmax(0, 1fr)); gap: clamp(6px, 1vw, 14px); padding-right: clamp(6px, 1vw, 14px); min-height: 0; position: relative; }
+.goods .loco { align-self: end; justify-self: end; width: 118%; max-height: 90%; margin-right: -7px; }
+.goods .spot { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; border-radius: 12px; touch-action: none; }
+.goods .things { flex: 1; min-height: 0; display: grid; place-items: start center; position: relative; pointer-events: none; } .goods .things svg { display: block; overflow: visible; position: absolute; }
+.goods .floor { fill: none; stroke: #97A0B8; stroke-width: 1.5; stroke-dasharray: 4 3; } .goods .train .floor { stroke: var(--ink); stroke-width: 1.8; fill: rgb(255 255 255 / .55); }
+.goods .train .things { margin: 42px 6px 0; } .goods .train .things svg { bottom: 0; }
+.goods .bed { height: 11px; background: var(--ink); border-radius: 3px; margin-bottom: 17px; position: relative; pointer-events: none; }
+.goods .bed::before, .goods .bed::after { content: ""; position: absolute; top: 5px; width: 22px; height: 22px; border-radius: 50%; background: #8B93B5; border: 5px solid #1A1F3A; } .goods .bed::before { left: 12%; } .goods .bed::after { right: 12%; }
+.goods .train .spot { isolation: isolate; } .goods .train .spot::before { content: ""; position: absolute; left: -16px; width: 18px; bottom: 20px; height: 4px; background: #1A1F3A; z-index: -1; }
+.goods .rails { z-index: 1; margin-top: -3px; background: linear-gradient(#3B4263 0 4px, transparent 4px), repeating-linear-gradient(90deg, #7A5232 0 16px, #B9B4AE 16px 34px); }
+.goods .ground { background: #DADDE6; padding-block: 10px 12px; }
+.goods .arrow { display: grid; place-items: center; } .goods .arrow svg { width: min(66px, 72%); height: auto; } .goods .arrow path { fill: var(--yellow); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; } .goods:not(.moving) .arrow { visibility: hidden; }
+.goods .ground .spot { background: #EEF0F5; border: 4px solid #fff; box-shadow: 0 0 0 2px #A5AFC4; } .goods .ground .things { margin: 14px 8px 10px; }
+.goods .name { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 7px 0 12px; font: 400 23px/1 var(--display); pointer-events: none; } .goods .name > span::first-letter { text-transform: uppercase; }
+.goods .count { background: var(--ink); color: #fff; border-radius: 9px; font: 400 28px/1 var(--display); padding: 5px 11px 4px; min-width: 40px; text-align: center; white-space: nowrap; pointer-events: none; }
+.goods .train .count { position: absolute; right: 4px; top: 6px; font-size: 24px; } .goods .train .count:empty { display: none; }
+.goods[data-op="take"] .train .count { background: var(--cream); color: var(--ink); border: 2px dashed var(--ink); font-size: 21px; } .goods[data-op="take"] .train .done .count { background: var(--good); color: #fff; border-style: solid; }
+.goods .over .count { background: var(--yellow); color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+
+/* A pile that is picked up, the places it can go to, and what a hint points at */
+@media (hover: hover) { .goods .ground .spot:hover { background: #fff; } .goods .train .spot:hover .bed { background: #2F4384; } }
+.goods .spot.held { outline: 5px solid var(--yellow); outline-offset: -1px; } .goods .held .things svg { translate: 0 -8px; filter: drop-shadow(0 9px 4px rgb(8 14 40 / .38)); }
+.goods .spot.target { outline: 4px dashed var(--ink); outline-offset: -7px; } .goods .train .spot.target { background: rgb(255 255 255 / .45); }
+.goods .spot.hover { outline: 5px solid var(--ink); outline-offset: -5px; background: #FFF3B8 !important; }
+.goods .spot.lit { outline: 6px solid var(--yellow); outline-offset: -2px; box-shadow: 0 0 0 5px var(--ink); z-index: 1; }
+.goods .spot:focus-visible { outline: 5px solid var(--ink); outline-offset: -4px; box-shadow: 0 0 0 4px #fff, 0 0 14px 6px var(--yellow); z-index: 2; }
+.goods .spot.held:focus-visible { outline-color: var(--yellow); }
+.goods :is(.top, .pad) :focus-visible { outline-color: #fff; }
+.goods .fly { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; line-height: 0; } .goods .fly svg { overflow: visible; filter: drop-shadow(0 9px 5px rgb(8 14 40 / .4)); }
+.goods[data-op="add"].fresh .train .things svg, .goods[data-op="take"].fresh .ground .things svg { animation: yard-ready 1.5s ease-in-out infinite; }
+@keyframes yard-ready { 50% { transform: translateY(-5px); } }
+.goods .pop .things svg { animation: yard-land .3s ease-out; } @keyframes yard-land { from { transform: scale(.86); } 60% { transform: scale(1.05); } }
+.goods .no { animation: yard-no .32s; } @keyframes yard-no { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.goods.won .train { transition: transform 1.7s .5s cubic-bezier(.6, 0, .9, .6); transform: translateX(-105%); }
+
+/* The written sum: the same columns, in the same order as the yard */
+.goods .written { grid-area: written; background: var(--cream); outline: 3px solid var(--ink); outline-offset: -8px; padding: 18px 26px 12px 16px; display: grid; place-items: center; min-height: 0; }
+.goods .columns { --d: clamp(34px, (100vh - 330px) / 4.9, 74px); display: grid; grid-template-columns: calc(var(--d) * .7) repeat(var(--n), calc(var(--d) * 1.18)); justify-items: center; align-items: center; font: 400 var(--d)/1 var(--display); }
+.goods .columns > span { min-width: 80%; text-align: center; } .goods .columns [data-c] { width: 100%; }
+.goods .head-of { font: 400 calc(var(--d) * .36)/1.3 var(--display); color: var(--soft); }
+.goods .d { height: 1.16em; padding-top: .1em; position: relative; } .goods .upper { height: 1.5em; padding-top: .44em; }
+.goods .upper i { position: absolute; left: 0; right: 0; top: 0; font: 400 .52em/1 var(--display); color: var(--line); } .goods .upper s { text-decoration-thickness: .08em; text-decoration-color: var(--bad); color: var(--soft); }
+.goods .upper sup { font-size: .52em; line-height: 0; vertical-align: .55em; color: var(--line); margin-left: -.55em; }
+.goods .rule { grid-column: 1 / -1; width: 100%; height: 5px; background: var(--ink); }
+.goods .total { height: 1.22em; padding-top: .13em; } .goods .total.full { background: var(--yellow); outline: 3px dashed var(--ink); outline-offset: -3px; border-radius: 8px; width: 94% !important; font-size: .82em; height: 1.48em; padding-top: .24em; }
+.goods .carry { height: 1.1em; font-size: .5em; color: var(--line); }
+.goods .hot { background: #E4E9F4; } .goods .new { animation: yard-new 1.1s ease-out; } @keyframes yard-new { from { background: var(--yellow); } }
+
+.goods .pad { grid-area: pad; height: auto; min-height: 247px; align-content: start; } .goods .pad button { min-height: 55px; }
+.goods .pad .rub { grid-area: 1 / 4 / 4 / 5; padding: 0 2px; } .goods .pad .enter { grid-column: 2 / -1; }
+.goods .pad :is([data-next], .leave) { grid-column: 1 / -1; min-height: 76px; font-size: 28px; } .goods .pad .leave { font-size: 23px; min-height: 64px; }
+.goods.ready .slot { animation: yard-ask 1.4s ease-in-out infinite; } @keyframes yard-ask { 50% { box-shadow: 0 0 0 7px rgb(244 196 48 / .5); } }
+
+@media (max-width: 1150px) { .goods .says { font-size: 21px; padding-inline: 20px; } .goods .top { gap: 10px; } .goods .sum { font-size: 32px; } .goods .slot { min-height: 46px; } .goods .tool { padding-inline: 15px; } }
+/* Held upright: the yard on top, the written sum and the keys side by side under it */
+@media (max-width: 900px) and (min-height: 501px) {
+  .goods { padding: 14px; grid-template: "top top" auto "says says" auto "place place" minmax(0, 1fr) "written pad" auto / minmax(0, 1fr) minmax(0, 1fr); } .goods .columns { --d: 64px; }
+}
+@media (max-width: 600px) and (min-height: 501px) {
+  .goods { min-height: 540px; gap: 8px; padding: 8px 8px 10px; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
+  .goods .top { flex-wrap: wrap; gap: 6px; } .goods .sum { order: 4; flex: 1 0 100%; font-size: 36px; text-align: center; } .goods .slot { border-width: 4px; min-height: 44px; }
+  .goods .count-of { flex: 1; justify-content: center; margin: 0; } .goods .tools { gap: 6px; } .goods .tool { padding: 0 16px; font-size: 17px; min-height: 46px; } .goods .out { padding: 0 15px 0 12px; }
+  .goods .says { font-size: 17.5px; line-height: 1.32; padding: 6px 16px; height: 108px; outline-width: 2px; outline-offset: -6px; }
+  .goods .line { gap: 6px; padding-right: 6px; grid-template-columns: 50px repeat(var(--n), minmax(0, 1fr)); } .goods .loco { width: 96px; margin-right: -5px; max-height: none; }
+  .goods .train .spot::before { left: -7px; width: 8px; bottom: 14px; } .goods .train .count { font-size: 20px; } .goods[data-op="take"] .train .count { font-size: 17px; }
+  .goods .name { font-size: 17px; padding: 3px 4px 0 6px; } .goods .count { font-size: 23px; min-width: 30px; padding: 4px 7px 3px; }
+  .goods .bed { height: 8px; margin-bottom: 12px; } .goods .bed::before, .goods .bed::after { width: 17px; height: 17px; border-width: 4px; top: 3px; } .goods .ground { padding-block: 6px; } .goods .ground .things { margin: 8px 5px 5px; } .goods .ground .spot { border-width: 3px; }
+  .goods .written { padding: 10px 12px 4px 4px; outline-width: 2px; outline-offset: -5px; } .goods .columns { --d: 41px; }
+  .goods[data-columns="3"] .columns { --d: 32px; } .goods[data-columns="3"] .written { padding: 10px 10px 4px 6px; } .goods[data-columns="3"] .line { grid-template-columns: 38px repeat(3, minmax(0, 1fr)); }
+  .goods[data-columns="3"] .name { font-size: 14.5px; padding: 3px 2px 0 5px; gap: 2px; } .goods[data-columns="3"] .name .count { font-size: 21px; min-width: 24px; padding: 4px 5px 3px; }
+  .goods .pad { gap: 6px; min-height: 206px; } .goods .pad button { min-height: 47px; font-size: 27px; } .goods .pad .rub { font-size: 16px; } .goods .pad [data-next] { font-size: 26px; min-height: 80px; } .goods .pad .leave { font-size: 20px; }
+}
+/* The smallest phones: every key keeps its 44 pixels, and the yard gives way */
+@media (max-width: 374px) and (min-height: 501px) {
+  .goods { gap: 5px; padding: 6px 8px; grid-template-columns: minmax(0, 1fr) 193px; }
+  .goods .top { gap: 3px 5px; } .goods .tool { min-height: 44px; padding: 0 12px; font-size: 16px; } .goods .out { padding: 0 11px 0 9px; gap: 6px; } .goods .count-of { gap: 4px; } .goods .count-of i { width: 10px; height: 10px; }
+  .goods .sum { font-size: 30px; line-height: 1; } .goods .says { font-size: 15.5px; line-height: 1.16; height: 82px; padding: 4px 11px; outline-offset: -4px; }
+  .goods .place { grid-template-rows: 58px 9px minmax(0, 1fr); border-radius: 12px; } .goods .loco { width: 74px; } .goods .train .things { margin: 7px 33px 0 2px; } .goods .word { display: none; } .goods .train .count { font-size: 17px; top: 2px; right: 2px; padding: 3px 6px 2px; } .goods[data-op="take"] .train .count { font-size: 15px; padding: 2px 5px; }
+  .goods .bed { height: 7px; margin-bottom: 9px; } .goods .bed::before, .goods .bed::after { width: 14px; height: 14px; border-width: 3px; top: 2px; } .goods .train .spot::before { bottom: 10px; }
+  .goods .line { gap: 5px; padding-right: 5px; grid-template-columns: 38px repeat(var(--n), minmax(0, 1fr)); } .goods[data-columns="3"] .line { grid-template-columns: 24px repeat(3, minmax(0, 1fr)); }
+  .goods .ground { padding-block: 4px; } .goods .ground .spot { border-width: 2px; } .goods .ground .things { margin: 4px 3px 3px; } .goods[data-columns="3"] .name { font-size: 12.5px; padding: 2px 1px 0 3px; } .goods[data-columns="3"] .name .count { font-size: 18px; min-width: 18px; padding: 3px 4px 2px; }
+  .goods .written { padding: 6px 6px 0 2px; outline-offset: -4px; } .goods .columns { --d: 33px; } .goods[data-columns="3"] .columns { --d: 24px; } .goods[data-columns="3"] .written { padding: 6px 5px 0 1px; }
+  .goods .pad { gap: 5px; min-height: 191px; } .goods .pad button { min-height: 44px; border-bottom-width: 4px; font-size: 25px; } .goods .pad .rub { font-size: 14px; } .goods .pad [data-next] { font-size: 23px; } .goods .pad .leave { font-size: 17px; }
+}
+/* Held sideways: the keys take the train's place while a number is written */
+@media (max-height: 500px) {
+  .goods { min-height: 300px; gap: 5px 8px; padding: 5px 8px 6px; grid-template: "top top" auto "says says" auto "place written" minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .goods .top { gap: 10px; } .goods .sum { font-size: 27px; } .goods .slot { border-width: 3px; min-height: 44px; min-width: 2.6em; border-radius: 10px; } .goods .tool { min-height: 44px; font-size: 17px; padding: 0 14px; } .goods .out { padding: 0 13px 0 11px; } .goods .count-of { gap: 5px; } .goods .count-of i { width: 11px; height: 11px; }
+  .goods .says { font-size: 16px; line-height: 1.25; height: 48px; padding: 0 12px; outline-width: 2px; outline-offset: -4px; }
+  .goods .place { grid-template-rows: 60px 8px minmax(0, 1fr); border-radius: 12px; } .goods .word { display: none; }
+  .goods .line { gap: 6px; padding-right: 6px; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); } .goods .loco { width: 84px; margin-right: -5px; max-height: none; } .goods .arrow svg { width: 34px; }
+  .goods .train .spot::before { left: -7px; width: 8px; bottom: 10px; } .goods .train .things { margin: 6px 33px 0 4px; } .goods .train .count { font-size: 17px; top: 2px; right: 2px; } .goods[data-op="take"] .train .count { font-size: 15px; padding: 2px 5px; }
+  .goods .bed { height: 7px; margin-bottom: 9px; } .goods .bed::before, .goods .bed::after { width: 14px; height: 14px; border-width: 3px; top: 2px; }
+  .goods .name { font-size: 16px; padding: 2px 3px 0 6px; } .goods .count { font-size: 19px; min-width: 28px; padding: 3px 6px 2px; border-radius: 6px; }
+  .goods .ground { padding-block: 3px; } .goods .ground .things { margin: 3px 4px; } .goods .ground .spot { border-width: 2px; }
+  .goods .written { padding: 4px 14px 0 4px; outline-width: 2px; outline-offset: -4px; } .goods .columns { --d: 38px; } .goods[data-columns="3"] .columns { --d: 31px; }
+  .goods[data-columns="3"] .line { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); } .goods[data-columns="3"] .name { font-size: 15.5px; gap: 2px; } .goods[data-columns="3"] .name .count { min-width: 23px; padding: 3px 5px 2px; }
+  .goods .pad { display: none; } .goods:is(.writing, .won) .pad { display: grid; grid-area: place; align-self: start; z-index: 3; gap: 5px; grid-template-columns: repeat(6, 1fr); min-height: 0; }
+  .goods.writing :is(.train, .rails, .town) { display: none; } .goods.writing .place { grid-template-rows: minmax(0, 1fr); padding-top: 98px; background: var(--night); border-radius: 0; } .goods.writing .ground { border-radius: 12px; }
+  .goods .pad button { min-height: 44px; font-size: 24px; border-bottom-width: 3px; } .goods .pad .rub { font-size: 16px; } .goods .pad :is(.rub, .enter) { grid-area: auto; } .goods.won .pad { padding: 5px; } .goods .pad :is([data-next], .leave) { grid-column: span 3; min-height: 50px; font-size: 21px; } .goods .pad [data-next]:only-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .goods.won .train { transform: none; } }

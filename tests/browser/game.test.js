@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { open } = require('./open.js');
 
-const only = process.argv[2], TOPICS = ['today', 'play', 'mine', 'mistakes', 'map', 'players'].filter((topic) => !only || topic === only);
+const only = process.argv[2], TOPICS = ['today', 'play', 'mine', 'mistakes', 'map', 'players', 'yard'].filter((topic) => !only || topic === only);
 assert.ok(TOPICS.length, `no topic is called ${only}`);
 test('in the browser', { concurrency: 5 }, async (t) => { for (const topic of TOPICS) require(`./${topic}.js`)(t); });
 
