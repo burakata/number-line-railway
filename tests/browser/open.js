@@ -18,17 +18,18 @@ before(async () => {
 after(() => browser && browser.close());
 
 // A fresh child in Year 3 on the choosing page, unless told otherwise. Any error or outside request fails the test.
-async function open(t, { save = {}, size = [1280, 800], flat = true, wait = 8000 } = {}) {
+// at: another address of the game. save: null is somebody who has never been here.
+async function open(t, { at = GAME, save = {}, size = [1280, 800], flat = true, wait = 8000 } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage(), bad = [];
   page.on('pageerror', (e) => bad.push(e.message));
-  page.on('request', (r) => { if (/^https?:/.test(r.url())) bad.push('asked for ' + r.url()); });
+  page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(at)) bad.push('asked for ' + r.url()); });
   page.setDefaultTimeout(wait);
   t.after(async () => { await context.close(); assert.deepEqual(bad, []); });
   // Saved after the page has opened, as the game does. Putting it in with an init script lost it now and then on file://.
-  await page.goto(`${GAME}?flat`); await page.evaluate((s) => localStorage.setItem('number-line-v1', s), JSON.stringify({ year: 2, met: true, sound: false, ...save }));
+  if (save) { await page.goto(`${at}?flat`); await page.evaluate((s) => localStorage.setItem('number-line-v1', s), JSON.stringify({ year: 2, met: true, sound: false, ...save })); }
   const G = {
-    page,
-    home: async () => { await page.goto(`${GAME}?debug${flat ? '&flat' : ''}`); await page.click('.hero [data-act=play]'); },
+    page, bad,
+    home: async () => { await page.goto(`${at}?debug${flat ? '&flat' : ''}`); await page.click('.hero [data-act=play]'); },
     play: async (mode, topic) => { // from the map, by the buttons a child would tap. A topic: practice on its station, or a game with only that one ticked
       const dig = mode === 'mine' || mode === 'dig', tick = async (way) => { if (topic === undefined) return; await page.click(way); await page.click(`[data-stop="${topic}"]`); await page.click('[data-use]'); };
       if (mode === 'daily') await page.click('.today');

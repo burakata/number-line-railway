@@ -30,6 +30,7 @@ Copy this entire directory, including the dot folders, into a new project. Keep 
 | --- | --- |
 | [project-kickoff](.agents/skills/project-kickoff/SKILL.md) | Starting a project or testing an assumption |
 | [deliver-journey](.agents/skills/deliver-journey/SKILL.md) | Implementing and checking a customer outcome |
+| [verify](.agents/skills/verify/SKILL.md) | Seeing a change work before a commit, and after putting the game online |
 | [independent-trial](.agents/skills/independent-trial/SKILL.md) | Running a realistic trial across roles |
 
 Ask for a workflow by name or open its file directly. Codex uses [.agents/skills](https://developers.openai.com/codex/skills/) and [project agents](https://developers.openai.com/codex/subagents/). Claude Code has [skill entry points](https://code.claude.com/docs/en/skills) in `.claude/skills` and [agent definitions](https://code.claude.com/docs/en/sub-agents) in `.claude/agents`. The Claude skills point to the same workflow text. Review roles are **journey-reviewer** and **security-reviewer**. The **owner-simulator** is for fictional role-play. Each agent definition is local to its own tool. Selecting one does not start another vendor’s model.
