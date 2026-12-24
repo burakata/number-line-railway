@@ -4,11 +4,11 @@
 
   const { YEARS } = Questions;
   const { LINES, STOPS } = Story;
-  const { state, body, scene, show, MODES } = Game;
+  const { state, body, scene, show, MODES, freshen } = Game;
 
   let tour = 0;
   function landing() {
-    state.run = null; tour = 0;
+    state.run = null; tour = 0; freshen();
     const y = state.save.year;
     body.dataset.year = 0;
     scene.setPlace(0); scene.setPower(1); scene.atPlatform('Number Line', true);

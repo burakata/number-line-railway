@@ -3,7 +3,7 @@
   'use strict';
 
   const { fmt } = Questions;
-  const { state, $, main, body, scene, show, book, badge, nameOf, paintSound, home } = Game;
+  const { state, $, main, body, scene, show, book, badge, nameOf, paintSound, home, live, apart, freshen, railway, landing, gems } = Game;
 
   const many = () => book.players().length > 1;
   let after = home; // what comes once a player has been chosen
@@ -16,8 +16,10 @@
   // Everything on the page that belongs to one player. The save itself has to be the one in state.save, wherever it came from.
   function take(save) {
     state.save = save; state.run = null;
-    scene.setTrain(save.train); paintSound(); paintDriver();
+    if (apart()) { state.trouble = null; alarm(); } // settled: this is a save that has a place
+    dress();
   }
+  function dress() { scene.setTrain(state.save.train); paintSound(); paintDriver(); }
 
   function stage(view, html) {
     state.run = null;
@@ -46,6 +48,7 @@
 
   // more: what a new player takes over from the page, so that a silent room stays silent
   function drive(id, more) {
+    if (apart()) return trouble();
     const got = book.choose(id);
     if (!got.ok) return drivers(after); // removed in another window
     take({ ...got.save, ...more }); after();
@@ -66,11 +69,38 @@
   /* ---------- When progress cannot be saved ---------- */
   function alarm() { $('alarm').hidden = !state.trouble; }
   function trouble() {
-    const d = $('box');
-    d.innerHTML = `<h2 id="boxTitle">Progress is not being saved</h2><p>${state.trouble.say}</p><p><b>Save a copy now.</b> It holds everything up to this moment, also what could not be saved here. The game keeps trying after every answer.</p>
+    const d = $('box'), r = live(), { why, say } = state.trouble;
+    // This player in another window. The heading takes the focus, so that an Enter meant for an answer presses nothing.
+    if (apart()) d.innerHTML = `<h2 id="boxTitle" tabindex="-1" autofocus>${why === 'both' ? 'The game is open in two windows' : 'This player is not here any more'}</h2><p>${say}</p><p><b>What you do here is not being saved.</b> To keep it, save a copy. A grown-up can put it back later.</p>
+      <div class="row"><button type="button" class="go" data-copy="${book.now}">Save a copy</button><button type="button" class="plain" data-newest>${why === 'both' ? 'Use the other one' : 'Leave this game'}</button><button type="button" class="linkish" data-close>Close</button></div><div class="answer"></div>`;
+    else d.innerHTML = `<h2 id="boxTitle">Progress is not being saved</h2><p>${say}</p><p><b>Save a copy now.</b> It holds everything up to this moment, also what could not be saved here. The game keeps trying after every answer.</p>
       <div class="row"><button type="button" class="go" data-copy="" autofocus>Save a copy</button><button type="button" class="plain" data-close>Close</button></div><div class="answer"></div>`;
-    d.showModal();
+    if (r) r.paused = true;
+    if (!d.open) d.showModal();
   }
+  function newest() { // only when asked: what was played here is dropped, and the game goes on from what the browser holds
+    const got = book.newer() || book.load();
+    take(got.save); $('box').close();
+    if (got.gone) play(); else home();
+  }
+  $('box').addEventListener('close', () => { const r = live(); if (r) { r.paused = false; main.focus({ preventScroll: true }); } });
+  $('box').addEventListener('click', (e) => { if (e.target.closest('[data-newest]')) newest(); });
+
+  /* Another window has saved something. With nothing in play the page on the screen takes it up. The page for grown-ups is left
+     as it is, so that it does not jump while somebody reads it: it is up to date when it is opened again. */
+  function catchUp() {
+    if (state.run) return;
+    const was = state.save, got = freshen(), now = state.save, view = body.dataset.view;
+    if (!got) return;
+    if (view === 'landing') { if (got.gone || was.year !== now.year) landing(); }
+    else if (view === 'home' || view === 'gems') {
+      if (got.gone) play(); else if (now.year === null || view === 'home' && was.year !== now.year) home();
+      else if (view === 'home') railway.again(); else if (JSON.stringify(was.gems) !== JSON.stringify(now.gems)) gems();
+    } else if (got.gone && view === 'drivers') drivers(after);
+    else if (got.gone && view === 'results') Game.report();
+  }
+  window.addEventListener('storage', catchUp);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); }); // a sleeping window may not have been told
 
   main.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b ? b.dataset : {};
@@ -82,5 +112,5 @@
   $('driverButton').addEventListener('click', () => drivers());
   $('alarm').addEventListener('click', (e) => { if (e.target.closest('button')) trouble(); });
 
-  Object.assign(Game, { many, take, paintDriver, drivers, pictures, play, alarm });
+  Object.assign(Game, { many, take, dress, trouble, catchUp, paintDriver, drivers, pictures, play, alarm });
 })(window.Game);

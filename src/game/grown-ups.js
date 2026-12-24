@@ -3,11 +3,11 @@
   'use strict';
 
   const { fmt } = Questions;
-  const { state, body, show, scene, $, today, rich, book, nameOf } = Game;
+  const { state, body, show, scene, $, today, rich, book, nameOf, freshen } = Game;
 
   // note: what has just happened to the players or their copies (copies.js)
   function report(note, bad) {
-    state.run = null;
+    state.run = null; freshen();
     const y = state.save.year ?? 0, p = Memory.report(state.save.know, today(), y), WORDS = { new: 'Not met yet', started: 'Just started', tricky: 'Needs help', slow: 'Getting there', quick: 'Going well' };
     const mark = { new: '', tricky: '!', slow: '•', quick: '✓' }, nums = Array.from({ length: 11 }, (_, i) => i + 2);
     const date = (d, o) => new Date(d * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });

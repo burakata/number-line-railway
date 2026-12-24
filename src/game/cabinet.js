@@ -4,11 +4,11 @@
 
   const { STATIONS, fmt } = Questions;
   const { LINES } = Story;
-  const { state, body, scene, show, main, drawGem, $, picked, DIGS } = Game;
+  const { state, body, scene, show, main, drawGem, $, picked, DIGS, freshen } = Game;
 
   let shown = null;
   function gems(back) { // back: from choosing stations, to the button that led there
-    state.run = null; const y = state.save.year, n = Object.keys(state.save.gems).length, chosen = picked();
+    state.run = null; freshen(); const y = state.save.year, n = Object.keys(state.save.gems).length, chosen = picked();
     body.dataset.year = y; scene.setPlace(y);
     show('gems', `<section class="results gems"><div class="case">
         <div class="stone" aria-live="polite"><h2 tabindex="-1" id="resultTitle"></h2><p id="stoneFact"></p></div>

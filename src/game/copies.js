@@ -3,7 +3,7 @@
   'use strict';
 
   const { fmt } = Questions;
-  const { state, $, main, body, scene, show, book, today, badge, nameOf, take, pictures } = Game;
+  const { state, $, main, body, scene, show, book, today, badge, nameOf, take, pictures, apart } = Game;
 
   const plural = (n, one, more = one + 's') => `${fmt(n)} ${n === 1 ? one : more}`;
   const date = (d, o = { day: 'numeric', month: 'long' }) => new Date(d * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
@@ -68,6 +68,7 @@
   const chosen = () => Object.fromEntries([...main.querySelectorAll('.both input:checked')].filter((i) => i.value).map((i) => [i.name, i.value]));
   const ready = () => { const b = main.querySelector('[data-put]'); if (b) b.disabled = !Object.keys(chosen()).length; };
   function putBack() {
+    if (apart()) return Game.trouble(); // what is played here would be dropped
     const got = book.putBack(plan, chosen());
     if (!got.ok) return Game.report(`<b>Nothing was changed.</b>${got.say}`, true);
     take(book.load().save);
@@ -83,6 +84,7 @@
 
   /* ---------- Removing a player: the name of the picture has to be typed ---------- */
   function askRemove(id) {
+    if (apart()) return Game.trouble();
     const p = book.players().find((x) => x.picture === id), d = $('box');
     if (!p) return Game.report();
     d.innerHTML = `<div class="top">${badge(id)}<h2 id="boxTitle">Remove ${p.name}?</h2></div><p>${p.sum.blank ? 'This player has no progress yet.' : `This deletes ${has(p.sum).replace(/, ([^,]*)$/, ' and $1')}. It cannot be undone, unless you have a copy.`}</p>

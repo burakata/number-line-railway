@@ -10,7 +10,7 @@
   const {
     state, body, scene, show, $, main, hereOf, store, picked, dailyDone, today, dailyAt, openOn, isOpen,
     sounds, picture, rich, unbroken, mining, cargo, DIGS, calm, BLOCKS, RACE_TO, home, LAMP, where, pad,
-    updateHud, showCard, ask, spoken, keysNow,
+    updateHud, showCard, ask, spoken, keysNow, freshen,
   } = Game;
 
   const TOP_MPH = 186;
@@ -25,6 +25,7 @@
 
   // topics: station numbers to mix, or none to climb the whole line.
   function start(mode, topics = picked()) {
+    if ((freshen() || {}).gone) return Game.play();
     if (mode === 'daily') { if (dailyDone()) return home(); topics = []; }
     const y = topics.length ? STATIONS[topics[0]].year : state.save.year;
     if (mode === 'practice' && !topics.length) topics = YEARS[y].stations.map((_, i) => y * 6 + i);
@@ -144,6 +145,7 @@
     const old = state.run.mine && state.save.know.facts[Memory.keyOf(q)], putRight = !!state.run.mine && ok && (!!q.repeat && !q.related || !!old && old.due <= today()); // missed before, right now
     // In the mine the question can be read before a rock is chosen, so the time says nothing.
     Memory.record(state.save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options && !state.run.mine });
+    if (ok && state.run.mode !== 'check' && !calm(state.run.mode) && !state.run.mine) state.save.pace = state.save.pace * 0.9 + Math.min(15, secs) * 0.1;
     store();
 
     if (state.run.mode === 'check') { // no marking until the end, as in the real check
@@ -161,7 +163,6 @@
     const finished = course && course.answer(q.station, ok, secs, pace);
     if (ok) {
       state.run.right++; state.run.streak++; state.run.times.push(secs); if (state.run.daily) state.run.daily.putRight(q);
-      if (!calm(state.run.mode) && !state.run.mine) state.save.pace = state.save.pace * 0.9 + Math.min(15, secs) * 0.1;
       setSpeed(Math.max(30, state.run.mph) + (quick ? 14 : 7));
       state.run.miles += Math.round(state.run.mph / (calm(state.run.mode) ? 20 : 8));
       if (state.run.mode === 'last') state.run.left = Math.min(30, state.run.left + Math.max(1.2, 3.4 - state.run.right * 0.06));

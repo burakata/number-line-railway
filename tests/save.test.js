@@ -122,6 +122,76 @@ test('two windows: each saves its own player, and a player removed elsewhere is 
   assert.equal(one.store(played(660, 102)).why, 'gone'); assert.equal(JSON.stringify(all(box)), now); assert.equal(before(box).miles, 90);
 });
 
+/* ---------- The same player in two windows ---------- */
+// Two windows of the game, both opened on the same progress. Each keeps its own save in hand, as the page does.
+function windows(start = { [KEY]: played(640, 100) }) {
+  const box = storage(start), one = book(box), two = book(box);
+  return { box, one, two, a: one.load().save, b: two.load().save, kept: () => JSON.parse(box.getItem(KEY)) };
+}
+const answered = (save) => { save.know.days[101] = { asked: 1, right: 1 }; save.daily = { day: 101, at: 1, right: 1 }; save.miles += 9; return save; };
+
+test('an old window that only changes the sound keeps the newer progress', () => {
+  const { one, two, a, b, kept } = windows(); one.store(answered(a));
+  b.sound = false; const got = two.store(b);
+  assert.deepEqual(got, { ok: true, newer: true });
+  assert.deepEqual(kept(), copyOf({ ...a, sound: false }));
+  assert.deepEqual(two.newer().save, kept(), 'and the old window can take it up');
+  assert.equal(two.newer(), null, 'once'); assert.deepEqual(two.store({ ...kept(), miles: 700 }), { ok: true }); assert.equal(kept().miles, 700);
+});
+
+test('a window with nothing in play takes up what is newer, and nothing when nothing is', () => {
+  const { box, one, two, a } = windows(); assert.equal(two.newer(), null); assert.deepEqual(box.writes, []);
+  one.store(answered(a)); assert.equal(one.newer(), null, 'its own'); assert.deepEqual(two.newer().save, copyOf(a));
+  box.map.clear(); assert.equal(two.newer(), null, 'a browser that was cleared has nothing newer');
+  assert.deepEqual(two.store(a), { ok: true }); assert.equal(before(box).miles, a.miles, 'so this window saves it again');
+});
+
+test('play in both windows is never settled in silence, and a copy holds the one that could not be kept', () => {
+  const { box, one, two, a, b, kept } = windows(); one.store(answered(a)); const was = all(box);
+  b.miles += 30; b.sound = false;
+  for (let i = 0; i < 2; i++) { const got = two.store(b); assert.equal(got.why, 'both'); assert.match(got.say, /another window/); }
+  assert.deepEqual(all(box), was, 'nothing is written');
+  assert.equal(S.read(two.copy(['engine'], { live: b }).text).players[0].save.miles, 670); assert.equal(kept().miles, 649);
+  const save = two.load().save; save.miles++; assert.deepEqual(two.store(save), { ok: true }, 'after taking up the newer one it saves again');
+});
+
+test('a setting changed in another window is taken over by the one that plays', () => {
+  const { one, two, a, b, kept } = windows(); one.store({ ...a, sound: false, train: 'buttercup' });
+  const got = two.store(answered(b)); assert.deepEqual(got, { ok: true, take: { sound: false, train: 'buttercup' } });
+  assert.deepEqual(kept(), copyOf({ ...b, sound: false, train: 'buttercup' }));
+  Object.assign(b, got.take, { miles: 700 }); assert.deepEqual(two.store(b), { ok: true }); assert.equal(kept().sound, false);
+});
+
+test('two players in two windows never disturb each other', () => {
+  const { box, one, two, a } = windows(); one.add('bell'); const bell = two.choose('bell').save;
+  for (let i = 0; i < 3; i++) { a.miles++; bell.miles++; assert.deepEqual([one.store(a), two.store(bell), one.newer(), two.newer()], [{ ok: true }, { ok: true }, null, null]); }
+  assert.deepEqual([before(box).miles, one.players().map((p) => p.sum.miles)], [643, [643, 3]]);
+});
+
+test('a window left open while a copy is put back does not write over it', () => {
+  const { one, two, b, kept } = windows(); one.putBack(one.compare(S.read(JSON.stringify({ ...JSON.parse(file(played(500, 95))), players: [{ picture: 'engine', save: played(500, 95) }] }))), { engine: 'replace' });
+  b.sound = false; assert.equal(two.store(b).newer, true); assert.equal(kept().miles, 500); assert.equal(kept().sound, false);
+  const again = windows(); again.one.putBack(again.one.compare(S.read(JSON.stringify({ ...JSON.parse(file({})), players: [{ picture: 'engine', save: played(500, 95) }] }))), { engine: 'replace' });
+  assert.equal(again.two.store(answered(again.b)).why, 'both'); assert.equal(again.kept().miles, 500);
+});
+
+test('a window left open follows its player to another picture, and says so when the player is gone', () => {
+  for (const mine of ['engine', 'bell']) { // the first player and one with a key of their own
+    const { box, one, two } = windows(); one.add('bell'); two.choose('bell'); two.store(played(90, 100)); two.choose(mine); const save = two.load().save;
+    one.change(mine, 'clock'); assert.deepEqual(two.newer().save, save); assert.equal(two.now, 'clock'); assert.equal(two.newer(), null);
+    save.miles += 5; assert.deepEqual(two.store(save), { ok: true }); assert.equal(one.players().find((p) => p.picture === 'clock').sum.miles, mine === 'bell' ? 95 : 645);
+    const was = all(box); one.change('clock', 'ticket'); const now = all(box); save.miles += 5; assert.notDeepEqual(now, was);
+    assert.deepEqual(two.store(save), { ok: true }, 'also in the middle of a game'); assert.equal(two.now, 'ticket');
+  }
+  const { one, two, b } = windows(); one.add('bell'); one.remove('engine', 'engine');
+  assert.equal(two.store(answered(b)).why, 'gone'); const got = two.newer(); assert.equal(got.gone, true); assert.equal(two.now, 'bell'); assert.equal(got.save.miles, 0);
+});
+
+test('a new player is never taken for one who has gone, though both have done nothing', () => {
+  const { one, two } = windows({}); one.store(S.fresh()); two.load(); one.add('bell'); one.remove('engine', 'engine');
+  assert.equal(two.store(answered(S.fresh())).why, 'gone'); assert.equal(one.players()[0].sum.miles, 0);
+});
+
 /* ---------- When saving fails ---------- */
 test('a full storage says so, and the last good save is still there', () => {
   const box = storage({ [KEY]: played(640, 100) }), b = book(box), good = box.getItem(KEY); box.room = box.size();
