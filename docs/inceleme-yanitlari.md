@@ -6,9 +6,9 @@ Raporlar yazıldıkları günün kaydıdır, içlerindeki puanlar ve bulgular de
 
 ## İncelenecek sürüm
 
-- **Oyun:** https://number-line-railway.netlify.app, `f40f352` (etiket `online-2026-12-24-review-fixes`). `main` dalında sonradan yalnızca notlar ve iki test değişti, oyun dosyaları aynı.
-- **Karşılaştırmak için:** ilk incelemenin sürümü [`2c059da`](https://github.com/burakata/number-line-railway/tree/2c059da), ikincinin sürümü [`d6e6413`](https://github.com/burakata/number-line-railway/tree/d6e6413).
-- **Şu an yapılıyor:** Goods Yard, kendi dalında. Birleşene kadar bu belgede yok sayılmalı.
+- **Oyun:** https://number-line-railway.netlify.app, [`e21bd74`](https://github.com/burakata/number-line-railway/tree/online-2026-12-24-goods-yard) (etiket `online-2026-12-24-goods-yard`). İki incelemenin düzeltmelerini ve Goods Yard'ı içerir. `main` dalında sonradan yalnızca notlar değişti.
+- **Karşılaştırmak için:** ilk incelemenin sürümü [`2c059da`](https://github.com/burakata/number-line-railway/tree/2c059da), ikincinin sürümü [`d6e6413`](https://github.com/burakata/number-line-railway/tree/d6e6413), Goods Yard'dan önceki son sürüm [`f40f352`](https://github.com/burakata/number-line-railway/tree/online-2026-12-24-review-fixes).
+- **İncelemelerden sonra eklenen:** [Goods Yard](#goods-yard). Henüz hiçbir dış inceleme görmedi.
 
 **Durum sözcükleri.** *Yapıldı*: oyunda, yayında ve testi var. *Kısmen*: bir bölümü yapıldı, eksiği yazıyor. *Yapılmadı*: istendi, sırada. *Yapmıyoruz*: şimdilik bilerek dışarıda.
 
@@ -28,7 +28,7 @@ Aynı incelemedeki üç oyun önerisi:
 | --- | --- | --- |
 | Zorlanan oyuncuya da kısa oyun | Yapılmadı | Eşik hâlâ beş doğru ([coal.js](../src/coal.js)). Onaylı sırada |
 | İstasyonun açılmasını görünür kılma | Kısmen | İstasyon kartı ve sonuç sayfası, ışığı yakmak için 10'da 8 gerektiğini söylüyor. Zorlanılan örneği göstermiyor, karışık setin istasyon açmadığını da baştan söylemiyor |
-| Goods Yard | Yapılıyor | Kuralları ve örneği onaylandı, oyuna bağlanıyor |
+| Goods Yard | Yapıldı | Tek görev yerine kolaydan zora giden altı seviye. Eldesiz işlemlerle başlar, 47 + 36 gibi eldeli toplama üç temiz işlemden sonra gelir. Ayrıntı [aşağıda](#goods-yard) |
 
 ## İlk inceleme, 23 Aralık
 
@@ -48,7 +48,7 @@ Aynı incelemedeki üç oyun önerisi:
 | Öneri | Durum | Not |
 | --- | --- | --- |
 | Yanlış cevabı küçük bir derse çevirmek | Yapıldı, Year 3 ve 4 | Yakın bir işlemden açıklanır (10 × 7, bir 7 eksik). Çocuğun ne düşündüğünü tahmin eden açıklamalar bilerek yok: tek cevaptan bilinemez ([18. karar](decisions/active.md)). Öteki yıllarda ipucu var, resimli açıklama yok |
-| Matematiği tren dünyasına taşımak | Kısmen | Çarpma, bölme ve kesirler açıklamalarda vagonlarla çizilir. Çocuğun yükü kendisinin taşıdığı oyun Goods Yard ile gelecek |
+| Matematiği tren dünyasına taşımak | Kısmen | Çarpma, bölme ve kesirler açıklamalarda vagonlarla çizilir. Toplama ve çıkarmada çocuk yükü Goods Yard'da kendisi taşır. Bölme, kesir ve saat için böyle bir oyun yok |
 | Learn, Practise, Master | Kısmen | Learn yerine 12 konuda üç adımlı "Show me" var. Aşamalar kilitli değil. Year 1, 2, 5 ve 6'da Show me yok |
 | Öğrenmeyi günlere yayarak ölçmek | Yapıldı | Ayrı günler, ilk deneme ile ikinci deneme ayrı. Seviye yükselmesi bilerek hızlı kaldı |
 | Aynı bilgiyi başka biçimde sormak | Yapıldı | 7 × 8 düzeltilince 56 ÷ 7 ya da 7 × □ olarak bir kez döner. Sözel problem yok |
@@ -77,20 +77,45 @@ Aynı incelemedeki üç oyun önerisi:
 | Öneri | Durum | Not |
 | --- | --- | --- |
 | Git, otomatik kontroller, tarayıcı testleri | Yapıldı | Herkese açık depo, her iş PR ile. Önizleme yayını yok |
-| `game.js` dosyasını bölmek | Yapıldı | 18 parça, en uzunu 267 satır. Stiller ve tarayıcı testleri de bölündü. **Eksik:** iki sahne dosyası ([scene.js](../src/scene.js), [scene3d/index.js](../src/scene3d/index.js)) |
+| `game.js` dosyasını bölmek | Yapıldı | Tek dosya 18 parçaya ayrıldı. Bugün `src/game/` içinde 23 dosya var, en uzunu 288 satır. Stiller ve tarayıcı testleri de bölündü. **Eksik:** iki sahne dosyası ([scene.js](../src/scene.js), [scene3d/index.js](../src/scene3d/index.js)) |
 | Zengin soru modeli | Kısmen | Kullanılan kadar: ipucu, açıklama, ilişkili işlem. Kullanılmayan alan eklenmedi |
 | Oyuncular, yedekleme, kayıt uyarısı | Yapıldı | Dört oyuncu, isim yerine resim, dosyaya kopya, kaydedilemeyince uyarı ([save.test.js](../tests/save.test.js)) |
 | Grafik ayarları, 30 FPS, sonradan yükleme | Yapmıyoruz | Ayrıntı zaten kendiliğinden düşüyor. Gerçek tablette yavaş çıkarsa bakılacak |
 | Önerilen yedi test | Yapıldı | Hepsinin karşılığı `tests/` altında var |
-| Bridge Builder, Dispatcher, Ticket Office, Tycoon, Family Challenge | Yapmıyoruz | Önce Goods Yard |
+| Bridge Builder, Dispatcher, Ticket Office, Tycoon, Family Challenge | Yapmıyoruz | Önce Goods Yard'ın bir çocukla denenmesi |
 | Find the Mistake | Yapmıyoruz | Küçük iş, sonra yeniden bakılacak |
+
+<a id="goods-yard"></a>
+## Yeni: Goods Yard
+
+İki inceleme de önermişti. 24 Aralık'ta [PR 21](https://github.com/burakata/number-line-railway/pull/21) ile eklendi ve yayında. Onaylanan biçimi [20. kararda](decisions/active.md).
+
+**Ne yapıyor.** Çocuk alt alta toplama ve çıkarmayı kasa (1), palet (10) ve vagon (100) taşıyarak yapar. On kasayı palete kendisi çevirir, gerekince paleti kendisi açar. Yazılı işlem yanında kendiliğinden dolar, cevabı çocuk yazar. Süre yok.
+
+| Kural | Ayrıntı |
+| --- | --- |
+| Nerede | Year 2, 3 ve 4'ün ana ekranında dördüncü kart |
+| Ziyaret | 5 işlem. Haritaya her an dönülür. Yarım işlem oyun açık kaldıkça bekler, sayfa yenilenince beklemez |
+| Seviye | Üst üste 3 yardımsız ve yanlışsız işlem zorlaştırır, üst üste 2 çok zorlanılan işlem kolaylaştırır. Sınıfa göre değil, oyuncuya göre saklanır |
+| Mil | Biten her işlem 10 mil, yardım alınsa da |
+| Yanlış cevap | Yazılan sayının kaç palet ve kasa edeceği, sahadaki yükle yan yana söylenir |
+| Bilerek yok | İstasyon ışığı yakmaz ve veli sayfasında görünmez |
+
+**Nerede.** Kurallar [yard.js](../src/yard.js), ekran [game/yard.js](../src/game/yard.js) ve [yard-art.js](../src/game/yard-art.js), görünüm [yard.css](../src/yard.css), kayıt [save.js](../src/save.js).
+
+**Denetleyen testler.** [yard.test.js](../tests/yard.test.js) kurallar, [tests/browser/yard.js](../tests/browser/yard.js) dokunma, sürükleme, klavye, mil, seviye, oyuncular ve ekrana sığma, [save.test.js](../tests/save.test.js) kayıt.
+
+**Açık sorular.** Yazılı işlemin alt satırı da kendiliğinden doluyor: çocuk düşünmeden oradan mı kopyalıyor? 320 × 568 ekranda her şey sığıyor ama yazılar küçük. Beş işlemlik ziyaret denenmiş bir sayı değil.
 
 ## Kanıt
 
-- `npm test`: 111 test geçti. `npm run test:browser`: 71 test GitHub'da geçti.
-- `npm run verify -- --live`: yayındaki dosyalar depodakiyle aynı. Oyun 1280 × 800, 390 × 844 ve 568 × 320 boyutlarında 3D oynandı.
+- `npm test`: 125 test geçti. `npm run test:browser`: 94 test hem GitHub'da hem bu bilgisayarda geçti.
+- `npm run verify -- --live yard`: yayındaki dosyalar depodakiyle aynı. Harita, günün treni ve Goods Yard 1280 × 800, 390 × 844 ve 568 × 320 boyutlarında 3D oynandı.
 - Canlı sitede ayrıca iki inceleme adımı yinelendi: eski sekmede sesi değiştirmek bekleyen treni silmedi, yanlış yapılan 1/5 + 2/5'ten sonra Show me 2/7 + 3/7'yi anlattı.
-- 4. ve 5. bulgunun düzeltmesi canlıda ayrıca denenmedi, testlerden geçti.
+- 4. bulgunun örneği canlı sitenin kendi koduyla yinelendi: ilk gün bir yanlış, ikinci gün dokuz hızlı doğru konuyu artık "Going well" yapmıyor, üçüncü gündeki hızlı doğru yapıyor.
+- 5. bulgu için canlıda 08.05 saatinin etiketi okundu: "A clock. The short hand is just past 8. The long hand points to 1".
+- Goods Yard canlıda gerçek fare tıklamalarıyla 568 × 320 boyutunda beş işlem oynandı: 50 mil verdi, tuşların üstü açıktı, hata çıkmadı. Bir pencerede Goods Yard oynamak, ötekinde bekleyen günün trenini silmedi. Kart yalnızca Year 2, 3 ve 4'te görünüyor.
+- Goods Yard yayından önce 1280 × 800, 390 × 844 ve 320 × 568 boyutlarında da aynı biçimde oynandı.
 - İki tarayıcı testi yavaş bilgisayarda ya da belirli sorularda rastgele kırmızı oluyordu. Hata testlerdeydi, [PR 19](https://github.com/burakata/number-line-railway/pull/19) ile düzeldi.
 
 ## Bilinen sınırlar
@@ -105,11 +130,12 @@ Aynı incelemedeki üç oyun önerisi:
 
 En yararlı bakış, testlerin göremediği yerlerdir. Öncelik sırasıyla:
 
-1. **Kayıt.** İki pencerede, iki oyuncuyla, kopyayı geri yüklerken ilerleme kaybettirmeyi deneyin.
-2. **Açıklamalar.** Year 3 ve 4'ün 12 konusunda bilerek yanlış yapın. Açıklama, resim ve Show me aynı soruyu anlatıyor mu, bir çocuk anlar mı?
-3. **Dokunma.** Küçük ekranlarda gerçek işaretçiyle basın. Test yardımcısı cevapları düğmenin `click()` yöntemiyle verir, üstünü örten bir şeyi göremez.
-4. **Veli sayfası.** Birkaç günlük kurgusal kayıtla "Going well", haftalık özet ve öneri birbiriyle çelişiyor mu?
+1. **Goods Yard.** Dışarıdan hiç incelenmedi. Eldeli işlemlere ulaşmak için önce üç işlemi yardımsız ve yanlışsız bitirin. Sonra 47 + 36 gibi işlemleri bilerek yanlış sırada yapın. Oyun nedenini anlaşılır söylüyor mu, ipucu fazla mı yardım ediyor, seviyeler doğru zamanda mı değişiyor?
+2. **Kayıt.** İki pencerede, iki oyuncuyla, kopyayı geri yüklerken ilerleme kaybettirmeyi deneyin.
+3. **Açıklamalar.** Year 3 ve 4'ün 12 konusunda bilerek yanlış yapın. Açıklama, resim ve Show me aynı soruyu anlatıyor mu, bir çocuk anlar mı?
+4. **Dokunma.** Küçük ekranlarda gerçek işaretçiyle basın. Test yardımcısı cevapları düğmenin `click()` yöntemiyle verir, üstünü örten bir şeyi göremez.
+5. **Veli sayfası.** Birkaç günlük kurgusal kayıtla "Going well", haftalık özet ve öneri birbiriyle çelişiyor mu?
 
-Çalıştırmak için `index.html` dosyasını açmak yeterli. `?debug` test için `__run()` işlevini açar, `?flat` 3D yerine düz sahneyi gösterir. Bir konunun testleri: `node tests/browser/game.test.js mine`.
+Çalıştırmak için `index.html` dosyasını açmak yeterli. `?debug` test için `__run()` ve `__yard()` işlevlerini açar, `?flat` 3D yerine düz sahneyi gösterir. Bir konunun testleri: `node tests/browser/game.test.js mine`.
 
 Yeni bulguları ayrı bir rapora yazın ve bu belgedeki satırla eşleştirin. Yalnızca kurgusal veri kullanın: depo herkese açık.

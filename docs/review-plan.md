@@ -1,6 +1,6 @@
 # Dış inceleme: ne yapalım, ne yapmayalım
 
-23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım da aynı gün yapıldı ve siteye yüklendi. 3. adımın haritası yapıldı, henüz sitede değil. Burak oyuncular, yedekleme ve haftalık özet ile Goods Yard'ın örneklerini de onayladı. Goods Yard 24 Aralık 2026'da oyuna bağlandı, birleştirme onayı bekliyor. 4. adım öneridir.**
+23 Aralık 2026, Claude. Burak oyunu ChatGPT'ye inceletti ve önerilerin çoğunu istediğini söyledi. Her öneri kodda ya da oyun oynanarak kontrol edildi. **1. adım aynı gün yapıldı ve siteye yüklendi. 2. adım da aynı gün yapıldı ve siteye yüklendi. 3. adımın haritası, oyuncular, yedekleme ve haftalık özet ile 5. adım, Goods Yard, 24 Aralık 2026'da siteye yüklendi. 4. adım öneridir.**
 
 ## Somut hatalar
 
@@ -60,7 +60,7 @@
 2. **Yanlıştan öğrenme. Yapıldı.** Yanlışa özel açıklama, resimler, "Show me", ilişkili işlemler. Year 3 ve 4.
 3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran (yapıldı), yedekleme, oyuncular, haftalık özet (yapıldı).
 4. **Taşlarla tren süsleme.**
-5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma. **Yapıldı, birleştirme onayı bekliyor.** Ana ekranda dördüncü afiş, yalnızca 2, 3 ve 4. sınıflarda. Sırada gözlem var: çocuk önce 47 + 36'yı burada yapsın, sonra 38 + 25'i kâğıtta.
+5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma. **Yapıldı ve siteye yüklendi.** Ana ekranda dördüncü afiş, yalnızca 2, 3 ve 4. sınıflarda. Sırada gözlem var: çocuk önce 47 + 36'yı burada yapsın, sonra 38 + 25'i kâğıtta.
 
 Kod bölme (aşağıda) haritadan sonra, 4. ve 5. adım oyuna bağlanmadan önce yapılır.
 
