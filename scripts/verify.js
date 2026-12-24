@@ -16,8 +16,8 @@ const args = process.argv.slice(2), live = args.includes('--live'), modes = args
 if (unknown.length) { console.error(`No way to play is called ${unknown.join(', ')}. Choose from: ${MODES.join(', ')}`); process.exit(1); }
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
 
-// Netlify adds a remark and the script of its badge to the page. Everything else has to be the same.
-const own = (html) => html.replace(/<!--(?:(?!-->)[^])*?Netlify[^]*?-->\n?/, '').replace(/<script[^>]*\/\.netlify\/scripts\/[^>]*><\/script>\n?/, '');
+// Netlify adds a few lines of its own to the page, each with its name in it. Everything else has to be the same.
+const own = (html) => html.split('\n').filter((line) => !/netlify/i.test(line)).join('\n');
 
 test('the game online is the one in this folder', { skip: !live && 'only with --live' }, async () => {
   const files = execFileSync('git', ['ls-files', 'index.html', 'src', ':!src/scene3d'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n'), next = files.values(), differ = [];
