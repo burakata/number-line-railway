@@ -120,7 +120,8 @@ module.exports = (t) => {
     for (const [from, to, mistakes] of [[track(0, 2), 1, 0], [track(2, 0, 1), 1, 3]]) {
       const G = await open(t, { save: { miles: 640, ...from } }); await enter(G); const W = await open(t, { beside: G }); await enter(W);
       for (let i = 0; i < mistakes; i++) await write(W, 0); await whole(W); assert.deepEqual((await G.saved()).yard, { level: to, good: 0, hard: 0 });
-      await G.page.waitForFunction((to) => Game.state.save.yard.level === to, to); assert.equal((await look(G)).level, from.yard.level); await whole(G);
+      await G.page.waitForFunction((to) => Game.state.save.yard.level === to, to); await G.page.bringToFront(); assert.equal((await look(G)).level, from.yard.level); // Chrome slows a window behind another one down
+      await whole(G);
       const s = await G.saved(); assert.deepEqual([s.miles, s.yard], [660, { level: to, good: 0, hard: 0 }]); assert.doesNotMatch(await says(G), /Harder/);
       await G.page.click('[data-next]'); assert.equal((await look(G)).level, to); await whole(G); assert.deepEqual((await G.saved()).yard, { level: to, good: 1, hard: 0 });
     }
