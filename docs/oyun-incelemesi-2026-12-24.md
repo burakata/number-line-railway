@@ -1,6 +1,6 @@
 # Number Line Railway · İkinci oyun incelemesi
 
-**24 Aralık 2026** · [İncelenen sürüm](https://github.com/burakata/number-line-railway/tree/d6e64132317212f70191fe94647148c6cc7a2dd3) · [Canlı oyun](https://number-line-railway.netlify.app/) · [Önceki incelemenin planı](review-plan.md)
+**24 Aralık 2026** · [İncelenen sürüm](https://github.com/burakata/number-line-railway/tree/d6e64132317212f70191fe94647148c6cc7a2dd3) · [Canlı oyun](https://number-line-railway.netlify.app/) · [Önceki incelemenin planı](review-plan.md) · [İki incelemeye yanıtlar](inceleme-yanitlari.md)
 
 **İlk iş, çocuğun kaldığı yeri ve cevap verebilmesini korumak.** Eski bir sekmede sesi değiştirmek, diğer sekmede kaydedilmiş günlük seferi geri alabiliyor. Küçük yatay ekranda ise Go düğmesinin ortasına dokununca dokunuşu Netlify rozeti alıyor. Bu ikisinin ardından en değerli değişiklik, Show me örneğini çocuğun takıldığı işlemle eşleştirmek.
 
