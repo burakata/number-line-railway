@@ -284,6 +284,7 @@ test('every value of a file is checked', () => {
     gems: [{ ruby: 3 }, { ruby: { n: 1 } }, { ruby: { n: 1.5, bright: true } }, { ruby: { n: 1, bright: 1 } }, []],
     know: [[], 4, { facts: [] }, fact({ r: '4' }), fact({ r: '' }), fact({ r: '2222222' }), fact({ r: 22 }), fact({ r: '2', box: 1 }),
       fact({ r: '2', box: 5, due: 9 }), fact({ r: '2', got: 1e9 }), fact({ r: '2', tap: 'x' }), { topics: { t348: { r: '2', n: -1 } } },
+      { topics: { t348: { r: '2', quick: 1.5 } } }, { topics: { t348: { r: '2', rightOn: '5' } } },
       { topics: { t348: 'x' } }, { days: { 5: { asked: 1, right: 2 } } }, { days: { 5: { asked: 1 } } }, { days: 5 }],
     daily: [5, {}, daily({ at: 25 }), daily({ at: 3, right: 4 }), daily({ day: -1 }), daily({ opened: [36] }), daily({ opened: 'x' }), daily({ miles: '<b>' })],
   };

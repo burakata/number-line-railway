@@ -16,7 +16,7 @@
     const bold = (t) => (/^(Newly|Worth)/.test(t) ? t.replace(/^[^:]*:/, '<b>$&</b>') : t);
     return `<section class="week"><div><h3>The last 7 days</h3><ol>${days.map((d) => `<li class="${d.asked ? 'on' : ''}"><i aria-hidden="true">${d.asked ? '✓' : ''}</i><span aria-hidden="true">${date(d.day, { weekday: 'short' })}</span><span class="sr">${date(d.day, { weekday: 'long' })}: ${d.asked ? 'played' : 'did not play'}</span></li>`).join('')}</ol></div>
       <div class="says">${Object.values(words).filter(Boolean).map((t) => `<p>${bold(t)}</p>`).join('')}</div>
-      <p class="fine">Going well means quick and right on two different days, or right on three days where there are only buttons to tap. There is no score for the week: questions get harder as a child learns.</p></section>`;
+      <p class="fine">Going well means quick and right on two different days. Where speed is not known (only buttons to tap, or only the mine), it means right on three days. There is no score for the week: questions get harder as a child learns.</p></section>`;
   }
 
   // note: what has just happened, in a box under the buttons.
