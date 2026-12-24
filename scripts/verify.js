@@ -11,7 +11,7 @@ const path = require('node:path');
 const { open } = require('../tests/browser/open.js');
 
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '.verify'), LIVE = 'https://number-line-railway.netlify.app/';
-const SCREENS = [[1280, 800], [390, 844], [568, 320]], MODES = ['express', 'race', 'last', 'practice', 'check', 'clear', 'mine', 'dig'];
+const SCREENS = [[1280, 800], [390, 844], [568, 320]], MODES = ['express', 'race', 'last', 'practice', 'check', 'clear', 'mine', 'dig', 'yard'];
 const args = process.argv.slice(2), live = args.includes('--live'), modes = args.filter((a) => a !== '--live'), unknown = modes.filter((m) => !MODES.includes(m));
 if (unknown.length) { console.error(`No way to play is called ${unknown.join(', ')}. Choose from: ${MODES.join(', ')}`); process.exit(1); }
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
@@ -45,6 +45,7 @@ test('played for the first time', { concurrency: SCREENS.length }, async (t) => 
       await G.home(); await G.page.waitForSelector('.today'); await shot('back again'); // as if the page was closed and opened
       assert.match(await G.page.innerText('.today'), /Waiting at question 3 of 24/, "today's train waits where it was left");
       for (const mode of modes) {
+        if (mode === 'yard') { await yard(G, shot); continue; }
         const rock = async () => { if (mode === 'mine' || mode === 'dig') { await G.phase('pick'); await G.page.click('[data-rock="0"]'); } };
         await G.play(mode); await rock(); await G.phase('ask', 1); await shot(mode); await G.answer();
         await rock(); await G.phase('ask', 2); await G.answer(false); await shot(`${mode}, mistake`);
@@ -57,6 +58,21 @@ test('played for the first time', { concurrency: SCREENS.length }, async (t) => 
     } finally { await sheet(G.page.context(), size, shots); }
   });
 });
+
+// The Goods Yard keeps its own state, and a hint leads through any sum it can make.
+async function yard(G, shot) {
+  await G.page.click('.posters [data-act=yard]'); await G.page.waitForSelector('.goods'); await shot('yard');
+  const tidy = () => G.run(() => __yard().y.tidy());
+  for (let i = 0; i < 12 && !await tidy(); i++) {
+    await G.page.click('[data-hint]'); await G.page.click('[data-hint]'); if (!i) await shot('yard, hint');
+    for (const id of await G.run(() => __yard().lit)) await G.page.click(`[data-at="${id}"]`);
+    await G.page.waitForSelector('.fly', { state: 'detached' });
+  }
+  await shot('yard, tidy');
+  for (const k of [...await G.run(() => String(__yard().y.task.answer)), 'go']) await G.page.click(`[data-press="${k}"]`);
+  await G.page.waitForSelector('[data-next]'); await shot('yard, right');
+  await G.page.click('.out'); await G.page.waitForSelector('.posters');
+}
 
 // One picture for each screen size with every moment on it, and each moment by itself.
 async function sheet(context, size, shots) {

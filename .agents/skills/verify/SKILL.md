@@ -10,7 +10,7 @@ The tests check the rules, mostly with the flat scene. This plays the game as a 
 | When | Command |
 | --- | --- |
 | Any change to what the game shows or does | `npm run verify` |
-| The change touches a way to play | Name it too: `npm run verify -- mine clear`. Names: `express`, `race`, `last`, `practice`, `check`, `clear`, `mine`, `dig` |
+| The change touches a way to play | Name it too: `npm run verify -- mine clear`. Names: `express`, `race`, `last`, `practice`, `check`, `clear`, `mine`, `dig`, `yard` |
 | After putting the game online | `npm run verify -- --live`, with the commit that went online checked out. It first compares every file, then plays there |
 
 1. Run the command. A page error, a request to another site, a missing explanation or a lost place fails it. If it stops halfway, the picture `where it stopped` shows where.

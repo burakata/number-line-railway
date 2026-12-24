@@ -9,6 +9,7 @@
   const { STATIONS, STAGES } = node ? require('./questions.js') : root.Questions;
   const { GEMS } = node ? require('./gems.js') : root.Gems;
   const Memory = node ? require('./memory.js') : root.Memory;
+  const Yard = node ? require('./yard.js') : root.Yard;
 
   const KEY = 'number-line-v1', WHO = 'number-line-players'; // WHO: { first: picture of the player under KEY, now: who played last }
   const MOST = 4, FORMAT = 1, LIMIT = 1e6; // LIMIT: characters in a file. Four full players need about a tenth of it
@@ -33,7 +34,8 @@
   const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const parse = (text) => { try { const v = JSON.parse(text); return isMap(v) ? v : null; } catch { return null; } };
   const fresh = () => ({ year: null, here: {}, open: {}, met: false, stamps: {}, miles: 0, train: 'pip', best: {}, pick: {}, pace: 5, sound: true,
-    know: Memory.fresh(), daily: { day: 0, at: 0, right: 0 }, gems: {} }); // gems: { ruby: { n: how many, bright: found shining } }
+    know: Memory.fresh(), daily: { day: 0, at: 0, right: 0 }, gems: {}, // gems: { ruby: { n: how many, bright: found shining } }
+    yard: { level: 0, good: 0, hard: 0 } }); // the Goods Yard: good and hard sums in a row, as Yard.step() counts them
 
   // Choices, not progress: one of these alone can be written into a save that has moved on in another window.
   const CHOICES = new Set(['year', 'met', 'train', 'pick', 'sound']);
@@ -58,6 +60,7 @@
     if (s.year !== null && !int(s.year, 0, 5)) s.year = null;
     s.know = { ...base.know, ...s.know };
     for (const k of Object.keys(base.know)) if (!isMap(s.know[k])) s.know[k] = {};
+    if (!track(s.yard)) s.yard = base.yard;
     return s;
   }
 
@@ -67,12 +70,25 @@
   const int = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
   const isDay = (v) => int(v, 0, DAYS), yes = (v) => v === true, flag = (v) => typeof v === 'boolean';
   const marks = (most) => (v) => typeof v === 'string' && /^[0-3]+$/.test(v) && v.length <= most;
+  // An object with these fields and no others. A name ending in ? may be missing. Gives undefined for anything else.
+  const shape = (fields) => (v) => {
+    if (!isMap(v)) return undefined;
+    const out = {};
+    for (const [name, fits] of Object.entries(fields)) {
+      const k = name.replace('?', '');
+      if (v[k] === undefined && name !== k) continue;
+      if (!fits(v[k])) return undefined;
+      out[k] = v[k];
+    }
+    return out;
+  };
+  const track = shape({ level: (v) => int(v, 0, Yard.LEVELS.length - 1), good: (v) => int(v, 0, 2), hard: (v) => int(v, 0, 1) });
   const TRAINS = ['pip', 'buttercup', 'bluebell', 'poppy', 'comet', 'nightowl', 'arrow', 'zero'];
   // Every best score the game keeps. A new way to play, a new train or a new part of the save has to be added here, or copies leave it out.
   const BEST = [...['express', 'race', 'last', 'check', 'clear', 'dig'].flatMap((m) => [0, 1, 2, 3, 4, 5].map((y) => m + y)), 'check', 'coal', 'cart'];
   const PARTS = { year: 'the year', here: 'the place of the train', open: 'the open stations', met: 'the story', stamps: 'the practice scores',
     miles: 'the miles', train: 'the train', best: 'the best scores', pick: 'the chosen topics', pace: 'the speed', sound: 'the sound',
-    know: 'what has been learned', daily: "today's train", gems: 'the stones' };
+    know: 'what has been learned', daily: "today's train", gems: 'the stones', yard: 'the Goods Yard' };
   const YEAR = new Set(['0', '1', '2', '3', '4', '5']), PLACE = new Set(STATIONS.map((s) => s.id)), STONE = new Set(GEMS.map((g) => g.id));
   const SCORE = new Set(BEST), PART = new Set([...Object.keys(PARTS), 'reached']), FACT = new Set();
   for (let a = 2; a <= 12; a++) for (let b = 2; b <= 12; b++) { FACT.add(`x${Math.min(a, b)}x${Math.max(a, b)}`); FACT.add(`d${a * b}/${a}`); }
@@ -95,18 +111,6 @@
       }
       return out;
     };
-    // An object with these fields and no others. A name ending in ? may be missing.
-    const shape = (fields) => (v) => {
-      if (!isMap(v)) return undefined;
-      const out = {};
-      for (const [name, fits] of Object.entries(fields)) {
-        const k = name.replace('?', '');
-        if (v[k] === undefined && name !== k) continue;
-        if (!fits(v[k])) return undefined;
-        out[k] = v[k];
-      }
-      return out;
-    };
     const keep = (fits) => (v, id) => (fits(v, id) ? v : undefined);
     const inYear = (v, y, size) => int(v, y * size, y * size + size - 1);
 
@@ -121,6 +125,7 @@
     const topics = (v, fits) => Array.isArray(v) && new Set(v).size === v.length && v.every(fits);
     s.pick = all(raw.pick, 'pick', YEAR, keep((v, y) => topics(v, (n) => inYear(n, +y, 6))));
     s.gems = all(raw.gems, 'gems', STONE, shape({ n: (v) => int(v, 1, MANY), bright: flag }));
+    if (raw.yard !== undefined) { const Y = track(raw.yard); if (Y) s.yard = Y; else wrong.add('yard'); }
     if (raw.know !== undefined && !isMap(raw.know)) wrong.add('know');
     else if (raw.know) {
       const { facts, topics: met, days, ...rest } = raw.know, count = (v) => int(v, 0, MANY), box = (v) => int(v, 0, Memory.GAPS.length - 1);
@@ -175,7 +180,7 @@
   function sum(save) {
     const days = Object.keys(save.know.days).map(Number).filter(isDay), stamps = Object.keys(save.stamps);
     const stations = STATIONS.filter((s) => save.open[s.id] === true).length, stones = GEMS.filter((g) => save.gems[g.id]).length;
-    const last = days.length ? Math.max(...days) : null, blank = !save.miles && !stations && !stones && !days.length && !stamps.length;
+    const last = days.length ? Math.max(...days) : null, blank = !save.miles && !stations && !stones && !days.length && !stamps.length && !Object.values(save.yard).some(Boolean);
     return { year: save.year, miles: save.miles, stations, stationsOf: STATIONS.length, stones, stonesOf: GEMS.length, last, blank };
   }
 

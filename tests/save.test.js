@@ -79,6 +79,22 @@ test('older saves load: stations reached, no stones, no memory, nothing at all',
   assert.deepEqual(odd, S.fresh(), 'a part of the wrong kind starts again instead of stopping the game');
 });
 
+test('the Goods Yard: a save from before it opens at the first level, and a yard that cannot be starts again', () => {
+  const { yard, ...older } = played(640, 100), box = storage({ [KEY]: older }), was = all(box), { save } = book(box).load();
+  assert.deepEqual(save, { ...copyOf(older), yard: { level: 0, good: 0, hard: 0 } }); assert.deepEqual(all(box), was, 'opening writes nothing');
+  for (const yard of [{}, { level: 99 }, { level: 2, good: 'x', hard: 0 }]) assert.deepEqual(book(storage({ [KEY]: { ...older, yard } })).load().save.yard, S.fresh().yard);
+  assert.equal(S.sum({ ...S.fresh(), yard: { level: 0, good: 1, hard: 0 } }).blank, false, 'a player with only yard work has something to lose');
+});
+
+test('the Goods Yard: the level is in a copy, and two windows do not take it from each other', () => {
+  const yard = { level: 3, good: 2, hard: 0 }, box = storage({ [KEY]: { ...played(640, 100), yard } }), one = book(box), two = book(box), f = S.read(one.copy().text);
+  assert.deepEqual([f.left, f.players[0].save.yard], [0, yard]);
+  const older = two.load().save, mine = one.load().save; one.store({ ...mine, yard: { level: 4, good: 0, hard: 0 } });
+  assert.deepEqual(two.store({ ...older, sound: false }), { ok: true, newer: true }); assert.deepEqual(two.newer().save.yard, { level: 4, good: 0, hard: 0 });
+  assert.equal(two.store({ ...older, yard: { level: 3, good: 0, hard: 1 } }).ok, true); one.store({ ...one.load().save, miles: 700 });
+  assert.equal(two.store({ ...older, yard: { level: 2, good: 0, hard: 0 } }).why, 'both', 'yard work on both sides is never written over');
+});
+
 test('the game as it was finds the first player and can play on, whatever has been done with players', () => {
   const box = storage({ [KEY]: played(640, 100) }), b = book(box), miles = () => before(box).miles;
   b.add('bell'); b.choose('bell'); b.store(played(90, 101)); assert.equal(miles(), 640);
@@ -287,6 +303,7 @@ test('every value of a file is checked', () => {
       { topics: { t348: { r: '2', quick: 1.5 } } }, { topics: { t348: { r: '2', rightOn: '5' } } },
       { topics: { t348: 'x' } }, { days: { 5: { asked: 1, right: 2 } } }, { days: { 5: { asked: 1 } } }, { days: 5 }],
     daily: [5, {}, daily({ at: 25 }), daily({ at: 3, right: 4 }), daily({ day: -1 }), daily({ opened: [36] }), daily({ opened: 'x' }), daily({ miles: '<b>' })],
+    yard: [3, [], {}, { level: 1 }, { level: 6, good: 0, hard: 0 }, { level: '1', good: 0, hard: 0 }, { level: 1, good: 3, hard: 0 }, { level: 1, good: 0, hard: 2 }],
   };
   assert.deepEqual(Object.keys(bad).sort(), Object.keys(S.fresh()).sort());
   for (const [part, values] of Object.entries(bad)) for (const v of values) {

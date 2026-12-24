@@ -6,7 +6,7 @@
   const { LINES, STOPS } = Story;
   const {
     state, upper, body, portrait, $, scene, show, main, dailyAt, hereOf, today, dailyDone, picked, isOpen,
-    store, freshen, openOn, note, rich, picture, cargo, MODES,
+    store, freshen, openOn, note, rich, picture, cargo, MODES, yardPoster,
   } = Game;
 
   function dailyButton() {
@@ -40,7 +40,7 @@
       delete body.dataset.year;
       show('home', `<section class="picker panel"><h2>Which year are you in?</h2><div>${YEARS.map((v, i) => `<button type="button" data-year="${i}"><b>Year ${i + 1}</b><span>Age ${i + 5} to ${i + 6}</span></button>`).join('')}</div></section>`);
     } else chooser();
-    (focus ? main.querySelector(focus) : main).focus({ preventScroll: true });
+    (focus && main.querySelector(focus) || main).focus({ preventScroll: true });
   }
 
   // The map of this year's line (map.js), open at one of its views
@@ -54,7 +54,7 @@
     today: dailyButton,
     choose(list) { note(list.length < picked().length ? 392 : 587); state.save.pick[state.save.year] = list; store(); },
     toMine: (back) => Game.gems(back),
-    rich, picture, say: (text) => { $('live').textContent = text; },
+    rich, picture, yard: yardPoster, say: (text) => { $('live').textContent = text; },
   });
   function chooser(view, what) {
     const y = state.save.year, here = Math.floor(hereOf(y) / STAGES);
