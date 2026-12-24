@@ -16,3 +16,11 @@ test('the parts of the game are all loaded, in an order where each finds what it
     for (const name of names(text, /Object\.assign\(Game, \{([^}]*)\}\)/g)) { assert.ok(!given.has(name), `${name} is given twice`); given.add(name); }
   }
 });
+
+// Where two rules are equally strong the later one wins, so the order of the files is part of how the game looks.
+test('every style file is loaded once, the shared one first', () => {
+  const root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const loaded = [...page.matchAll(/<link rel="stylesheet" href="src\/([\w-]+\.css)">/g)].map((m) => m[1]);
+  assert.deepEqual([...loaded].sort(), fs.readdirSync(path.join(root, 'src')).filter((f) => f.endsWith('.css')).sort());
+  assert.equal(loaded[0], 'base.css');
+});

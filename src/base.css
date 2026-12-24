@@ -1,0 +1,112 @@
+/* What every page shares: fonts, colours, the picture of the railway, the name board, buttons, dialogs. Loaded first. */
+
+/* Hammersmith One draws 1 as a plain bar, so digits and signs come from Lato. */
+@font-face { font-family: "Hammersmith One"; font-weight: 400; font-display: swap; src: url(fonts/hammersmith-one-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cabin"; font-weight: 400; font-display: swap; src: url(fonts/cabin-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cabin"; font-weight: 600; font-display: swap; src: url(fonts/cabin-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cabin"; font-weight: 700; font-display: swap; src: url(fonts/cabin-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Lato Digits"; font-weight: 400 900; font-display: swap; src: url(fonts/lato-latin-900-normal.woff2) format("woff2"); unicode-range: U+25, U+2B-2E, U+30-39, U+3C-3E, U+D7, U+F7, U+2212; }
+:root {
+  --ink: #17244F; --soft: #505D80; --page: #EEF1F7; --cream: #F9F5EA; --yellow: #F4C430; --rule: #C9D1E0;
+  --night: #131C42; --good: #22704A; --bad: #B8322A; --line: #245FA6;
+  --display: "Lato Digits", "Hammersmith One", "Trebuchet MS", sans-serif; --text: "Cabin", "Trebuchet MS", sans-serif;
+}
+[data-year="0"] { --line: #B8382E; }
+[data-year="1"] { --line: #A3560F; }
+[data-year="2"] { --line: #2A6E4A; }
+[data-year="3"] { --line: #245FA6; }
+[data-year="4"] { --line: #67439B; }
+[data-year="5"] { --line: #A63063; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { height: 100%; scroll-behavior: smooth; background: var(--night); -webkit-text-size-adjust: 100%; }
+body { min-height: 100%; display: flex; flex-direction: column; color: var(--ink); font: 400 18px/1.4 var(--text); }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.1; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--yellow); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The railway fills the window behind everything. .scene marks the part the page leaves clear for the train. */
+.scene { position: relative; flex: none; height: clamp(150px, 27vh, 330px); }
+[data-view="play"] main { flex: 1 0 auto; }
+#scene { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: -1; }
+.flat #scene { position: absolute; width: 100%; height: 100%; }
+main, main:focus-visible { flex: 1; width: 100%; outline: 0; box-shadow: none; position: relative; }
+
+/* Dusk rising from the bottom of the picture, so the controls stand out */
+[data-view="play"] main, [data-view="story"] main, [data-view="home"] main, [data-view="results"] main,
+[data-view="gems"] main {
+  background: linear-gradient(rgb(19 28 66 / 0), rgb(19 28 66 / .62) 70px, rgb(19 28 66 / .86) 100%);
+}
+.flat main { background: var(--night) !important; }
+.panel { background: #fff; border-radius: 20px; box-shadow: 0 18px 50px rgb(8 14 40 / .38); }
+.toast {
+  position: absolute; left: 50%; top: 18px; translate: -50% 0; background: var(--cream); color: var(--ink);
+  font: 400 25px/1 var(--display); padding: 13px 24px 11px; border: 3px solid var(--cream);
+  outline: 2px solid var(--ink); outline-offset: -6px; white-space: nowrap; animation: arrive .35s ease-out; z-index: 2;
+}
+@keyframes arrive { from { transform: translateY(-80px); } }
+.brand {
+  position: absolute; left: clamp(16px, 4vw, 56px); top: clamp(12px, 2.4vh, 24px); background: var(--cream);
+  padding: 13px 22px 11px; outline: 2px solid var(--ink) !important; outline-offset: -6px !important;
+  font: 400 26px/1 var(--display); box-shadow: 0 6px 18px rgb(8 14 40 / .3);
+}
+.brand:hover, .brand:focus-visible { background: var(--yellow); }
+.top-tools { position: absolute; right: clamp(16px, 4vw, 56px); top: clamp(12px, 2.4vh, 24px); display: flex; gap: 8px; z-index: 2; }
+.tool {
+  min-height: 46px; padding: 0 18px; background: rgb(19 28 66 / .84); color: #fff; border-radius: 23px;
+  font-weight: 700; font-size: 16px; white-space: nowrap;
+}
+.tool:hover { background: var(--yellow); color: var(--ink); }
+.sep { display: inline-block; width: 2px; height: 16px; background: currentColor; opacity: .35; margin: 0 8px; vertical-align: -2px; }
+[data-view="play"] :is(.brand, .top-tools), [data-view="results"] .brand, [data-view="gems"] .brand,
+[data-view="landing"] .brand, [data-view="story"] :is(.brand, .top-tools) {
+  display: none;
+}
+.icon { width: 40px; height: 40px; flex: none; fill: currentColor; }
+.icon .l { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Buttons and results */
+.go {
+  background: var(--yellow); min-height: 56px; padding: 0 28px; border-radius: 14px; border-bottom: 6px solid #C99A12;
+  font: 400 23px/1 var(--display); color: var(--ink);
+}
+.go:hover { background: #FFD655; }
+.go:active { transform: translateY(3px); border-bottom-width: 3px; }
+.plain {
+  min-height: 56px; padding: 0 22px; border-radius: 14px; border: 3px solid var(--ink); background: #fff;
+  font-weight: 700; color: var(--ink); text-decoration: none; display: inline-grid; place-items: center;
+}
+.plain:hover { background: var(--page); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+dialog {
+  margin: auto; border: 0; border-radius: 20px; padding: 28px; color: var(--ink); width: min(920px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+}
+dialog::backdrop { background: rgb(19 28 66 / .82); }
+dialog h2 { font-size: 32px; margin-bottom: 6px; }
+#paused { width: min(460px, calc(100vw - 24px)); }
+.linkish { text-decoration: underline; text-underline-offset: 3px; min-height: 44px; color: var(--soft); }
+
+@media (max-width: 600px) and (min-height: 501px), (max-width: 480px) {
+  .scene { height: 24vh; }
+  .toast { font-size: 20px; padding: 11px 18px 9px; top: auto; bottom: 10px; }
+  .brand { display: none; }
+  .top-tools { left: 12px; right: 12px; top: 12px; justify-content: space-between; }
+  dialog { padding: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
+
+@media (min-width: 481px) and (max-height: 500px) {
+  /* Phone on its side: keep the question and every key on screen */
+  .scene { height: 84px; }
+}
+
+@media (max-width: 350px) {
+  .top-tools { gap: 6px; }
+  .tool { padding-inline: 10px; font-size: 14px; }
+}
