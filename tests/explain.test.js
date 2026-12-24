@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Q = require('../src/questions.js');
-const { explain, lesson, LESSONS, DRAW } = require('../src/explain.js');
+const { explain, lesson, examples, DRAW } = require('../src/explain.js');
 
 function rng(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
 const TOPICS = Q.STATIONS.filter((s) => s.year === 2 || s.year === 3);
@@ -169,21 +169,79 @@ test('pictures: the biggest table is still 12 rows that can be counted', () => {
 
 /* ---------- Show me ---------- */
 test('show me: one true example for each of the twelve topics, in three short steps', () => {
-  assert.deepEqual(Object.keys(LESSONS).sort(), TOPICS.map((s) => s.id).sort());
-  for (const s of TOPICS) {
-    const L = lesson(s.n), all = L.steps.map((x) => x.say).join(' '); assert.equal(L.steps.length, 3);
+  for (const s of Q.STATIONS) assert.equal(!!lesson(s.n), TOPICS.includes(s), s.id);
+  assert.deepEqual(TOPICS.map((s) => lesson(s.n).text), ['8 × 7 = □', '32 ÷ 8 = □', '37 + □ = 100', '543 + 30 = □', 'The time is □', '{3/4} of 20 = □', '9 × 7 = □', '12 × 6 = □', '56 ÷ 7 = □', '347 to the nearest 10 is □', '3 − 8 = □', '{37/100} = □'], 'the ones on the map');
+  for (const s of TOPICS) for (const L of examples(s.n)) {
+    const all = L.steps.map((x) => x.say).join(' '); assert.equal(L.steps.length, 3);
     for (const { say, see } of L.steps) {
-      assert.ok(say.length <= 90, `${say.length} letters: ${say}`); assert.doesNotMatch(say, /[!—–]/, say);
-      for (const [, a, op, b, t] of say.matchAll(/(\d+) ([×÷+−]) (\d+) = (\d+)/g)) assert.ok(sum(+a, op, +b, +t), say);
+      assert.ok(say.length <= 90, `${say.length} letters: ${say}`); assert.doesNotMatch(say, /[!—–□]|undefined|NaN|\d{4}/, say);
+      for (const [, a, op, b, t] of say.matchAll(/([\d,]+) ([×÷+−]) ([\d,]+) = ([\d,]*\d)/g)) assert.ok(sum(num(a), op, num(b), num(t)), say);
+      for (const [, a, b, t] of say.matchAll(/(\d+) is (\d+) \+ (\d+)/g)) assert.equal(+a, +b + +t, say);
+      for (const [, a, b, of, t] of say.matchAll(/\{(\d+)\/(\d+)\} of (\d+) is (\d+)/g)) assert.equal((a / b) * of, +t, say);
+      for (const [, a, k, unit] of say.matchAll(/([\d,]+) (?:is|has|are) (\d+) (hundred|ten|one)s?\b/g)) assert.equal(Math.floor(num(a) / UNIT[unit]) % (num(a) === 10 * UNIT[unit] ? 100 : 10), +k, say);
+      for (const [, a, b, d] of say.matchAll(/(\d+) hundredths are (\d+) tenths and (\d+) hundredths/g)) assert.equal(+a, 10 * b + +d, say);
       for (const [, a, t] of say.matchAll(/Double (\d+) is (\d+)/g)) assert.equal(a * 2, +t);
       for (const [, by, list] of say.matchAll(/in (\d+)s: ([\d, ]+)/g)) list.split(', ').forEach((v, i) => assert.equal(+v, by * (i + 1)));
-      if (see.type !== 'clock') drawn(see, L.text);
+      if (DRAW[see.type]) drawn(see, L.text); // the clock and the line of the question are drawn by the game
     }
-    if (s.id === 'time') { assert.equal(L.answer, '4:35'); assert.ok(all.includes('4:35')); assert.ok(L.steps.every((x) => x.see.h === 4 && x.see.m === 35)); continue; }
+    const near5 = (m) => m - (m % 5), [h, m] = s.id === 'time' ? L.answer.split(':').map(Number) : [];
+    if (s.id === 'time') {
+      assert.equal(L.text, 'The time is □'); assert.ok(all.includes(L.answer)); assert.ok(L.steps.every((x) => x.see.h === h && x.see.m === m)); assert.ok(new RegExp(`So the hour is ${h}\\.`).test(all), all);
+      if (m) assert.ok(all.includes(`5, 10, `) && all.includes(` ${near5(m)}.`), all); if (m % 5) assert.ok(all.includes(`${near5(m)} + ${m % 5} = ${m}`), all);
+      continue;
+    }
+    if (L.text === 'The arrow points to □') { assert.equal(L.steps[0].see.at, L.answer); assert.match(all, new RegExp(`: 1, 2, 3.* ${-L.answer}\\. ${-L.answer} marks to the left of 0 is ${Q.fmt(L.answer)}\\.`)); assert.deepEqual(L.steps[2].see.stops, [0, L.answer]); continue; }
     // the example is a question the topic could ask, and its answer is worked out in the last picture
-    const [a, b, c] = numbers(L.text), right = { t348: a * b, d348: a / b, bonds100: b - a, three: a + b, frac3: (a / b) * c, t679: a * b, t1112: a * b, d12: a / b, round: Math.round(a / b) * b, below0: a - b, tenths: a / b }[s.id];
-    assert.equal(L.answer, right, L.text); assert.ok(all.includes(Q.fmt(right)), all);
+    assert.ok(Q.isRight({ answer: L.answer }, String(L.answer))); assert.equal(L.answer, worth(L.text), L.text); assert.ok(all.includes(Q.fmt(L.answer)), all);
     const last = { ...L.steps[2].see }; delete last.half; // the halfway mark is only in the example
     PICTURE[last.type](last, drawn(last, L.text), L, s);
   }
+});
+
+// Works a question out from its words alone.
+function worth(text) {
+  const [a, b, c] = numbers(text), frac = /^\{\d+\/\d+\}/.test(text);
+  if (/nearest/.test(text)) return Math.floor(a / b + 0.5) * b;
+  if (frac) return text.includes('+') ? a + c : text.includes(' of ') ? (a * c) / b : a / b;
+  if (/× □|□ ×/.test(text)) return b / a;
+  if (/÷ □/.test(text)) return a / b;
+  if (/\+ □/.test(text)) return b - a;
+  if (text.startsWith('−')) return b - a;
+  return { '×': a * b, '÷': a / b, '+': a + b, '−': a - b }[text.match(/ ([×÷+−]) /)[1]];
+}
+
+/* What a child has to do in a question, said here again without the game's own code. */
+function kind(id, { text, answer }) {
+  const [a, b] = numbers(text), shape = text.replace(/[\d,]+/g, 'n').replace(' as a decimal', '').replace('□ × n', 'n × □');
+  if (id === 'time') { const m = +answer.split(':')[1]; return !m ? 'an exact hour' : m % 5 ? 'single minutes' : 'minutes in 5s'; }
+  if (id === 'bonds100') return `to ${b}, ${a % (b / 10) ? 'two hops' : 'one hop'}`;
+  if (id === 'round') return `to ${b}`;
+  if (id === 'frac3') return shape + (a === 1 && !text.includes('+') ? ' one part' : '');
+  if (id === 'tenths') return `${shape} ${b === 10 || b === 100 ? b : 'other'}${shape.includes('÷') || b !== 100 || a > 9 ? '' : ' no tenths'}`;
+  if (id === 'three') { const part = 10 ** (String(b).length - 1), had = (Math.floor(a / part) % 10) * part, now = text.includes('+') ? had + b : had - b; return `${shape} ${part}${part < 100 && (now < 0 || now >= 10 * part) ? ' the next column changes too' : ''}`; }
+  return shape;
+}
+
+test('show me after a mistake: the same kind of question with other numbers, for every question of a topic', () => {
+  for (const s of TOPICS) {
+    const general = lesson(s.n), list = questions(s);
+    for (const q of list) {
+      const L = lesson(s.n, q); assert.equal(kind(s.id, L), kind(s.id, q), `${q.text} ${q.answer} is followed by ${L.text}`);
+      assert.ok(L.text !== q.text || L.answer !== q.answer, `${q.text} is only asked again`);
+      assert.notDeepEqual([...numbers(L.text), L.answer].sort(), [...numbers(q.text), q.answer].sort(), `${q.text} is only turned round`);
+      assert.ok(examples(s.n).includes(L));
+    }
+    assert.equal(lesson(s.n), general); assert.equal(examples(s.n)[0], general, 'from the map: always the same one');
+    assert.equal(lesson(s.n, { ...list[0], station: (s.n + 1) % 36 }), general, 'a question of another topic changes nothing');
+  }
+});
+
+test("show me after a mistake: also for the forms that today's train and the mine give a fact", () => {
+  const M = require('../src/memory.js'), r = rng(5), seen = new Set();
+  for (const s of TOPICS.filter((s) => /^[td](348|679|1112|12)$/.test(s.id))) for (const q of questions(s, 60)) for (let i = 0; i < 4; i++) {
+    const other = M.related(q, r); if (!other || !lesson(other.station)) continue;
+    const id = Q.STATIONS[other.station].id, L = lesson(other.station, other); seen.add(`${id} ${kind(id, other)}`);
+    assert.equal(kind(id, L), kind(id, other), `${other.text} at ${id}`); assert.notEqual(L.answer * 1e4 + numbers(L.text)[0], other.answer * 1e4 + numbers(other.text)[0]);
+  }
+  assert.ok(seen.size > 7, [...seen].join('; '));
 });

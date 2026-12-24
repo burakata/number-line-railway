@@ -5,8 +5,9 @@
   const { STATIONS, fmt } = Questions;
   const { $, live, main, rich, picture, unbroken, start } = Game;
 
-  function showMe(n) {
-    const L = Explain.lesson(n), d = $('lesson'), r = live(); // r: a run that waits behind it
+  // missed: the question it was opened from, after a mistake. The example is then of the same kind.
+  function showMe(n, missed) {
+    const L = Explain.lesson(n, missed), d = $('lesson'), r = live(); // r: a run that waits behind it
     if (!L || d.open || r && r.paused) return;
     if (r) r.paused = true;
     const end = L.steps.length - 1, wait = !r ? '' : r.daily ? " Today's train will wait for you." : r.mine ? ' Your stones stay in the cabinet.' : ' It starts a new set.';

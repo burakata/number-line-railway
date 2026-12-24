@@ -19,7 +19,7 @@
       };
       if (body.dataset.view === 'landing') play(go); else go(); // a year on the front page is for the player who is chosen next
     }
-    else if (b.dataset.lesson) showMe(+b.dataset.lesson);
+    else if (b.dataset.lesson) showMe(+b.dataset.lesson, b.closest('.note') && state.run.q);
     else if (b.dataset.act === 'coal') startBonus();
     else if (b.dataset.act === 'gems') gems();
     else if (b.dataset.gem) exhibit(b.dataset.gem);

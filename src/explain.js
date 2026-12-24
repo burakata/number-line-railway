@@ -120,61 +120,208 @@
     return way ? way(question) : null;
   }
 
-  /* ---------- Show me: one worked example for each topic, in three short steps ---------- */
-  // count: false keeps the clock the same size
-  const clock = (count) => ({ type: 'clock', h: 4, m: 35, count });
-  const quarters = (first) => ({ type: 'parts', parts: 4, first, next: 0, each: 5, whole: 20 });
+  /* ---------- Show me: worked examples in three short steps ---------- */
+  // Each of these makes an example out of its numbers: { text, answer, steps: [{ say, see }] }.
+  const example = (text, answer, ...steps) => ({ text, answer, steps: steps.map(([say, see]) => ({ say, see })) });
+
+  // Times tables and division
+  const eight = (g) => example(`8 × ${g} = □`, 8 * g,
+    [`8 × ${g} is 8 wagons with ${g} crates on each.`, wagons(g, 8)],
+    [`Start with half of the wagons: 4 × ${g} = ${4 * g}.`, wagons(g, 4, 0, 4)],
+    [`Now double it. Double ${4 * g} is ${8 * g}.`, wagons(g, 4, 4)]);
+  const nine = (g) => example(`9 × ${g} = □`, 9 * g,
+    [`Start with a fact that is easy to remember: 10 × ${g} = ${10 * g}.`, wagons(g, 10)],
+    [`9 × ${g} is one wagon less. Take one ${g} away.`, wagons(g, 9, 0, 1)],
+    [`${10 * g} − ${g} = ${9 * g}.`, wagons(g, 9, 0, 1)]);
+  const twelve = (g) => example(`12 × ${g} = □`, 12 * g,
+    [`12 is 10 and 2. Start with 10 × ${g} = ${10 * g}.`, wagons(g, 10, 0, 2)],
+    [`Now the other two wagons: 2 × ${g} = ${2 * g}.`, wagons(g, 10, 2)],
+    [`Put them together: ${10 * g} + ${2 * g} = ${12 * g}.`, wagons(g, 10, 2)]);
+  // c wagons with g on each make n. sum: how the question says it, with "what" for the number that is looked for.
+  function load(text, answer, sum, c, g, end) {
+    const n = c * g, asks = `${sum} asks: how many ${g}s make ${n}?`;
+    if (c <= 5) return example(text, answer,
+      [`${asks} Load ${g} crates on a wagon.`, wagons(g, 1, 0, c - 1, true)],
+      [`Keep going until you reach ${n}. Count in ${g}s: ${upTo(g, c)}.`, wagons(g, c, 0, 0, true)],
+      [`That is ${c} wagons. ${c} × ${g} = ${n}, so ${end}.`, wagons(g, c, 0, 0, true)]);
+    return example(text, answer,
+      [`${asks} Start with 5 × ${g} = ${5 * g}.`, wagons(g, 5, 0, c - 5)],
+      [`Keep adding ${g} until you reach ${n}: ${upTo(g, c).split(', ').slice(5).join(', ')}.`, wagons(g, 5, c - 5)],
+      [`5 wagons and ${c - 5} more is ${c} wagons. So ${end}.`, wagons(g, 5, c - 5)]);
+  }
+  const divide = (n, g) => load(`${n} ÷ ${g} = □`, n / g, `${n} ÷ ${g}`, n / g, g, `${n} ÷ ${g} = ${n / g}`);
+  const divisor = (n, g) => load(`${n} ÷ □ = ${g}`, n / g, `${n} ÷ what = ${g}`, n / g, g, `${n} ÷ ${n / g} = ${g}`);
+  const missing = (g, n) => load(`${g} × □ = ${n}`, n / g, `${g} × what = ${n}`, n / g, g, `${g} × ${n / g} = ${n}`);
+
+  // Make 100 and make 1,000
+  function twoHops(a, whole) {
+    const step = whole / 10, unit = COLUMNS[step], next = a - (a % step) + step;
+    return example(`${a} + □ = ${fmt(whole)}`, whole - a,
+      [`Hop from ${a} up to the next ${unit}. ${a} + ${next - a} = ${next}.`, hops(a, next)],
+      [`Then hop up to ${fmt(whole)} in ${unit}s. ${next} + ${whole - next} = ${fmt(whole)}.`, hops(a, next, whole)],
+      [`Put the two hops together. ${next - a} + ${whole - next} = ${whole - a}.`, hops(a, next, whole)]);
+  }
+  function oneHop(a, whole) {
+    const step = whole / 10, unit = COLUMNS[step], k = a / step;
+    return example(`${a} + □ = ${fmt(whole)}`, whole - a,
+      [`${fmt(whole)} is 10 ${unit}s. ${a} is ${k} ${unit}s.`, track(0, whole, step, 0, a)],
+      [`Count on from ${k} ${unit}s to 10 ${unit}s. That is ${10 - k} more ${unit}s.`, track(0, whole, step, a, whole)],
+      [`So the missing number is ${10 - k} ${unit}s: ${a} + ${whole - a} = ${fmt(whole)}.`, track(0, whole, step, a, whole)]);
+  }
+
+  // Three-digit numbers. b is ones, tens or hundreds and nothing else.
+  const digits = (...rows) => ({ type: 'places', first: 100, last: 1, rows });
+  const partOf = (b) => (b < 10 ? 1 : b < 100 ? 10 : 100);
+  function column(a, sign, b) { // only one column changes
+    const part = partOf(b), unit = COLUMNS[part], have = Math.floor(a / part) % 10, t = sign === '+' ? a + b : a - b, rest = [100, 10, 1].filter((p) => p !== part).map((p) => COLUMNS[p] + 's');
+    return example(`${a} ${sign} ${b} = □`, t,
+      [`${b} is ${many(b / part, unit)}, so look at the ${unit}s. ${a} has ${many(have, unit)}.`, { ...digits(a), mark: part }],
+      [`${sign === '+' ? `Add the ${unit}s` : `Take the ${unit}s away`}: ${have * part} ${sign} ${b} = ${sign === '+' ? have * part + b : have * part - b}.`, { ...digits(a, t), only: part }],
+      [`The ${rest[0]} and the ${rest[1]} stay the same: ${t}.`, digits(a, t)]);
+  }
+  function overTen(a, sign, b) { // to the ten first, then the rest
+    const near = sign === '+' ? 10 - (a % 10) : a % 10, ten = sign === '+' ? a + near : a - near, t = sign === '+' ? a + b : a - b;
+    return example(`${a} ${sign} ${b} = □`, t,
+      [`Go ${sign === '+' ? 'up' : 'back'} to the ten first. ${a} ${sign} ${near} = ${ten}.`, hops(a, ten)],
+      [`${b} is ${near} + ${b - near}, so there ${b - near === 1 ? 'is' : 'are'} ${b - near} more to ${sign === '+' ? 'add' : 'take away'}.`, hops(a, ten)],
+      [`${ten} ${sign} ${b - near} = ${t}.`, hops(a, ten, t)]);
+  }
+  function overHundred(a, b) {
+    const have = (Math.floor(a / 10) % 10) * 10, sum = have + b, rest = a - have;
+    return example(`${a} + ${b} = □`, a + b,
+      [`${b} is ${many(b / 10, 'ten')}, so look at the tens. ${a} has ${many(have / 10, 'ten')}.`, { ...digits(a), mark: 10 }],
+      [`Add the tens: ${have} + ${b} = ${sum}. That makes a new hundred.`, { ...digits(a, a + b), only: 10 }],
+      [`Put it with the rest of ${a}: ${rest} + ${sum} = ${a + b}.`, digits(a, a + b)]);
+  }
+  const underHundred = (a, b) => example(`${a} − ${b} = □`, a - b,
+    [`There are not enough tens, so take away 100 first: ${a} − 100 = ${a - 100}.`, digits(a, a - 100)],
+    [`That took ${100 - b} too many, because 100 − ${b} = ${100 - b}.`, digits(a, a - 100)],
+    [`Put ${100 - b} back: ${a - 100} + ${100 - b} = ${a - b}.`, digits(a, a - b)]);
+
+  // The clock. count: false keeps it the same size without the minutes round it.
+  function clockAt(h, m) {
+    const see = (count) => ({ type: 'clock', h, m, count }), small = m % 5, answer = `${h}:${String(m).padStart(2, '0')}`;
+    const hour = [`The short hand shows the hour. It is past ${h}, not yet ${(h % 12) + 1}. So the hour is ${h}.`, see(false)];
+    if (!m) return example('The time is □', answer,
+      ['The long hand points to 12, so it is an exact hour. There are 0 minutes.', see(false)],
+      [`The short hand points to ${h}. So the hour is ${h}.`, see(false)],
+      [`Write the hour, then two zeros for the minutes: ${answer}.`, see(false)]);
+    if (small) return example('The time is □', answer, hour,
+      [`The long hand is just past the ${(m - small) / 5}. Count in 5s to there: ${upTo(5, (m - small) / 5)}.`, see(true)],
+      [`Then add the small marks: ${m - small} + ${small} = ${m}. The time is ${answer}.`, see(true)]);
+    return example('The time is □', answer, hour,
+      [`The long hand shows the minutes. Count in 5s: ${upTo(5, m / 5)}.`, see(true)],
+      [`Write the hour, then the minutes: ${answer}.`, see(true)]);
+  }
+
+  // Fractions
+  const onePart = (d, n) => example(`{1/${d}} of ${n} = □`, n / d,
+    [`The bottom number is ${d}. Split ${n} into ${d} equal parts.`, { type: 'parts', parts: d, first: 0, next: 0, whole: n }],
+    [`${n} ÷ ${d} = ${n / d}, so there are ${n / d} in each part.`, { type: 'parts', parts: d, first: 0, next: 0, each: n / d, whole: n }],
+    [`The top number is 1. Take 1 part: {1/${d}} of ${n} is ${n / d}.`, { type: 'parts', parts: d, first: 1, next: 0, each: n / d, whole: n }]);
+  function someParts(x, d, n) {
+    const one = n / d, see = (first) => ({ type: 'parts', parts: d, first, next: 0, each: one, whole: n });
+    return example(`{${x}/${d}} of ${n} = □`, x * one,
+      [`The bottom number is ${d}. Split ${n} into ${d} equal parts: ${n} ÷ ${d} = ${one}.`, see(0)],
+      [`One part is {1/${d}}. So {1/${d}} of ${n} is ${one}.`, see(1)],
+      [`The top number is ${x}. Take ${x} parts: ${x} × ${one} = ${x * one}.`, see(x)]);
+  }
+  const addParts = (x, y, d) => example(`{${x}/${d}} + {${y}/${d}} = {□/${d}}`, x + y,
+    [`{${x}/${d}} is ${x} of ${d} equal parts.`, { type: 'parts', parts: d, first: x, next: 0 }],
+    [`Add ${y} more parts of the same size: ${x} + ${y} = ${x + y}.`, { type: 'parts', parts: d, first: x, next: y }],
+    [`The parts are still the same size, so the bottom number stays ${d}: {${x + y}/${d}}.`, { type: 'parts', parts: d, first: x, next: y }]);
+
+  // Rounding, and numbers below zero
+  function round(n, to) {
+    const low = n - (n % to), high = low + to, half = low + to / 2, up = n > half, t = up ? high : low, see = { type: 'near', low, high, at: n };
+    return example(`${fmt(n)} to the nearest ${fmt(to)} is □`, t,
+      [`${fmt(n)} is between ${fmt(low)} and ${fmt(high)}.`, see],
+      [`Halfway is ${fmt(half)}. ${fmt(n)} is ${up ? 'past' : 'before'} halfway.`, { ...see, half: true }],
+      [`So it is nearer to ${fmt(t)}. A number exactly halfway rounds up${up ? ' too' : ''}.`, { ...see, to: t, half: true }]);
+  }
+  const down = (a, b) => example(`${a} − ${b} = □`, a - b,
+    [`Start at ${a} and go down to 0. That takes away ${a} of the ${b}.`, track(a - b - 1, a + 1, 1, a, 0)],
+    [`There ${b - a === 1 ? 'is' : 'are'} ${b - a} more to take away, because ${a} + ${b - a} = ${b}.`, track(a - b - 1, a + 1, 1, a, 0, a - b)],
+    [`${b - a} below 0 is ${fmt(a - b)}. Remember the minus sign.`, track(a - b - 1, a + 1, 1, a, 0, a - b)]);
+  const upFrom = (a, b) => example(`${fmt(-a)} + ${b} = □`, b - a,
+    [`Start at ${fmt(-a)} and go up to 0. That adds ${a} of the ${b}.`, track(-a - 1, b - a + 1, 1, -a, 0)],
+    [`There ${b - a === 1 ? 'is' : 'are'} ${b - a} more to add, because ${a} + ${b - a} = ${b}.`, track(-a - 1, b - a + 1, 1, -a, 0, b - a)],
+    [`${b - a} above 0 is ${b - a}. It has no minus sign.`, track(-a - 1, b - a + 1, 1, -a, 0, b - a)]);
+  function arrow(k) {
+    const see = { type: 'line', min: -10, max: 5, step: 1, label: 5, at: -k };
+    return example('The arrow points to □', -k,
+      ['Find 0 on the line. Numbers to the left of 0 are below zero.', see],
+      [`Count the marks from 0 to the arrow: ${upTo(1, k)}.`, see],
+      [`${k} marks to the left of 0 is ${fmt(-k)}. Remember the minus sign.`, track(-10, 5, 1, 0, -k)]);
+  }
+
+  // Tenths and hundredths
+  const HUNDRED = 'Here are 100 crates. One crate is one hundredth. A wagon of 10 is one tenth.', PLACES = 'Tenths go straight after the point, then hundredths';
+  const tenth = (n) => example(`{${n}/10} = □`, n / 10,
+    ['The wagon has 10 equal parts. Each part is one tenth.', { type: 'parts', parts: 10, first: 0, next: 0 }],
+    [`{${n}/10} is ${n} of the parts: ${many(n, 'tenth')}.`, { type: 'parts', parts: 10, first: n, next: 0 }],
+    [`There are 0 ones. Tenths go straight after the point: ${n / 10}.`, { type: 'parts', parts: 10, first: n, next: 0 }]);
+  function hundredth(n) {
+    const wagon = Math.floor(n / 10), left = n % 10;
+    return example(`{${n}/100} = □`, n / 100, [HUNDRED, wagons(10, 10)],
+      [wagon ? `${n} crates fill ${many(wagon, 'wagon')}, with ${left} more: ${many(wagon, 'tenth')} and ${many(left, 'hundredth')}.` : `${n} crates do not fill a wagon: 0 tenths and ${many(left, 'hundredth')}.`, crates(n)],
+      [`${PLACES}: ${n / 100}.`, crates(n)]);
+  }
+  function outOf100(x, d) {
+    const one = 100 / d, all = x * one;
+    return example(`{${x}/${d}} = □`, x / d, [`One whole is 100 hundredths. Split 100 into ${d} equal parts: 100 ÷ ${d} = ${one}.`, wagons(10, 10)],
+      [`The top number is ${x}: ${x} × ${one} = ${all}. So {${x}/${d}} is ${all} hundredths.`, crates(all)],
+      [`${all} hundredths are ${many(Math.floor(all / 10), 'tenth')} and ${many(all % 10, 'hundredth')}: ${x / d}.`, crates(all)]);
+  }
+  function shift(n, by) {
+    const move = by === 10 ? 1 : 2, see = { type: 'places', first: 10, last: 1 / by, rows: [n, n / by], shift: move }, [tens, ones] = [Math.floor(n / 10), n % 10];
+    return example(`${n} ÷ ${by} = □`, n / by,
+      [`Dividing by ${by} moves every digit ${move === 1 ? 'one place' : 'two places'} to the right.`, { type: 'places', first: 10, last: 1 / by, rows: [n] }],
+      [`The ${tens} tens become ${tens} ${COLUMNS[10 / by]}s.`, see],
+      [`The ${ones} ones become ${ones} ${COLUMNS[1 / by]}s. The answer is ${n / by}.`, see]);
+  }
+
+  /* For each topic the kinds of question it asks, each with a second example, for when the first is the very question that was missed.
+     The first of all is the general one, which the map shows. Any form of a fact can turn up in any times or division topic. */
+  const THREES = { times: [eight(7), eight(6)], missing: [missing(4, 28), missing(8, 64)], divide: [divide(32, 8), divide(15, 3)], divisor: [divisor(24, 8), divisor(20, 5)] }; // 3, 4 and 8
+  const SEVENS = { times: [nine(7), nine(8)], missing: [missing(7, 56), missing(6, 42)], divide: [divide(56, 7), divide(48, 6)], divisor: [divisor(24, 6), divisor(27, 9)] };
   const LESSONS = {
-    t348: { text: '8 × 7 = □', answer: 56, steps: [
-      { say: '8 × 7 is 8 wagons with 7 crates on each.', see: wagons(7, 8) },
-      { say: 'Start with half of the wagons: 4 × 7 = 28.', see: wagons(7, 4, 0, 4) },
-      { say: 'Now double it. Double 28 is 56.', see: wagons(7, 4, 4) }] },
-    d348: { text: '32 ÷ 8 = □', answer: 4, steps: [
-      { say: '32 ÷ 8 asks: how many 8s make 32? Load 8 crates on a wagon.', see: wagons(8, 1, 0, 3, true) },
-      { say: 'Keep going until you reach 32. Count in 8s: 8, 16, 24, 32.', see: wagons(8, 4, 0, 0, true) },
-      { say: 'That is 4 wagons. 4 × 8 = 32, so 32 ÷ 8 = 4.', see: wagons(8, 4, 0, 0, true) }] },
-    bonds100: { text: '37 + □ = 100', answer: 63, steps: [
-      { say: 'Hop from 37 up to the next ten. 37 + 3 = 40.', see: hops(37, 40) },
-      { say: 'Then hop up to 100 in tens. 40 + 60 = 100.', see: hops(37, 40, 100) },
-      { say: 'Put the two hops together. 3 + 60 = 63.', see: hops(37, 40, 100) }] },
-    three: { text: '543 + 30 = □', answer: 573, steps: [
-      { say: '30 is 3 tens, so look at the tens. 543 has 4 tens.', see: { type: 'places', first: 100, last: 1, rows: [543], mark: 10 } },
-      { say: 'Add the tens: 40 + 30 = 70.', see: { type: 'places', first: 100, last: 1, rows: [543, 573], only: 10 } },
-      { say: 'The hundreds and the ones stay the same: 573.', see: { type: 'places', first: 100, last: 1, rows: [543, 573] } }] },
-    time: { text: 'The time is □', answer: '4:35', steps: [
-      { say: 'The short hand shows the hour. It is past 4, not yet 5. So the hour is 4.', see: clock(false) },
-      { say: 'The long hand shows the minutes. Count in 5s: 5, 10, 15, 20, 25, 30, 35.', see: clock(true) },
-      { say: 'Write the hour, then the minutes: 4:35.', see: clock(true) }] },
-    frac3: { text: '{3/4} of 20 = □', answer: 15, steps: [
-      { say: 'The bottom number is 4. Split 20 into 4 equal parts: 20 ÷ 4 = 5.', see: quarters(0) },
-      { say: 'One part is {1/4}. So {1/4} of 20 is 5.', see: quarters(1) },
-      { say: 'The top number is 3. Take 3 parts: 3 × 5 = 15.', see: quarters(3) }] },
-    t679: { text: '9 × 7 = □', answer: 63, steps: [
-      { say: 'Start with a fact that is easy to remember: 10 × 7 = 70.', see: wagons(7, 10) },
-      { say: '9 × 7 is one wagon less. Take one 7 away.', see: wagons(7, 9, 0, 1) },
-      { say: '70 − 7 = 63.', see: wagons(7, 9, 0, 1) }] },
-    t1112: { text: '12 × 6 = □', answer: 72, steps: [
-      { say: '12 is 10 and 2. Start with 10 × 6 = 60.', see: wagons(6, 10, 0, 2) },
-      { say: 'Now the other two wagons: 2 × 6 = 12.', see: wagons(6, 10, 2) },
-      { say: 'Put them together: 60 + 12 = 72.', see: wagons(6, 10, 2) }] },
-    d12: { text: '56 ÷ 7 = □', answer: 8, steps: [
-      { say: '56 ÷ 7 asks: how many 7s make 56? Start with 5 × 7 = 35.', see: wagons(7, 5, 0, 3) },
-      { say: 'Keep adding 7 until you reach 56: 42, 49, 56.', see: wagons(7, 5, 3) },
-      { say: '5 wagons and 3 more is 8 wagons. So 56 ÷ 7 = 8.', see: wagons(7, 5, 3) }] },
-    round: { text: '347 to the nearest 10 is □', answer: 350, steps: [
-      { say: '347 is between 340 and 350.', see: { type: 'near', low: 340, high: 350, at: 347 } },
-      { say: 'Halfway is 345. 347 is past halfway.', see: { type: 'near', low: 340, high: 350, at: 347, half: true } },
-      { say: 'So it is nearer to 350. A number exactly halfway rounds up too.', see: { type: 'near', low: 340, high: 350, at: 347, to: 350, half: true } }] },
-    below0: { text: '3 − 8 = □', answer: -5, steps: [
-      { say: 'Start at 3 and go down to 0. That takes away 3 of the 8.', see: track(-6, 4, 1, 3, 0) },
-      { say: 'There are 5 more to take away, because 3 + 5 = 8.', see: track(-6, 4, 1, 3, 0, -5) },
-      { say: '5 below 0 is −5. Remember the minus sign.', see: track(-6, 4, 1, 3, 0, -5) }] },
-    tenths: { text: '{37/100} = □', answer: 0.37, steps: [
-      { say: 'Here are 100 crates. One crate is one hundredth. A wagon of 10 is one tenth.', see: wagons(10, 10) },
-      { say: '37 crates fill 3 wagons, with 7 more: 3 tenths and 7 hundredths.', see: crates(37) },
-      { say: 'Tenths go straight after the point, then hundredths: 0.37.', see: crates(37) }] },
+    t348: THREES, d348: { divide: THREES.divide, ...THREES }, t679: SEVENS, d12: { divide: SEVENS.divide, ...SEVENS },
+    t1112: { ...SEVENS, times: [twelve(6), twelve(4)], missing: [missing(12, 84), missing(11, 88)] },
+    bonds100: { two100: [twoHops(37, 100), twoHops(58, 100)], one100: [oneHop(40, 100), oneHop(70, 100)], two1000: [twoHops(650, 1000), twoHops(450, 1000)], one1000: [oneHop(400, 1000), oneHop(700, 1000)] },
+    three: { '+10': [column(543, '+', 30), column(264, '+', 20)], '−10': [column(468, '−', 40)], '+10over': [overHundred(362, 70)], '−10over': [underHundred(334, 60)],
+      '+1': [column(342, '+', 5)], '−1': [column(268, '−', 5)], '+1over': [overTen(437, '+', 8)], '−1over': [overTen(432, '−', 7)],
+      '+100': [column(425, '+', 300)], '−100': [column(738, '−', 200)] },
+    time: { fives: [clockAt(4, 35), clockAt(7, 20)], hour: [clockAt(9, 0), clockAt(5, 0)], single: [clockAt(2, 38), clockAt(8, 17)] },
+    frac3: { some: [someParts(3, 4, 20), someParts(2, 5, 30)], one: [onePart(5, 30), onePart(8, 24)], add: [addParts(2, 3, 7), addParts(4, 2, 9)] },
+    round: { to10: [round(347, 10), round(283, 10)], to100: [round(4680, 100), round(2830, 100)], to1000: [round(3700, 1000), round(6200, 1000)] },
+    below0: { down: [down(3, 8), down(2, 6)], up: [upFrom(6, 9), upFrom(4, 6)], arrow: [arrow(4), arrow(7)] },
+    tenths: { hundredths: [hundredth(37), hundredth(62)], few: [hundredth(4), hundredth(8)], tenths: [tenth(6), tenth(3)], other: [outOf100(3, 4), outOf100(1, 4)], by10: [shift(45, 10), shift(63, 10)], by100: [shift(45, 100), shift(63, 100)] },
   };
-  const lesson = (n) => LESSONS[STATIONS[n].id] || null;
+  // Which of them a question is
+  const factKind = ({ text }) => (/^\d+ × \d/.test(text) ? 'times' : /× □|□ ×/.test(text) ? 'missing' : text.includes('÷ □') ? 'divisor' : 'divide');
+  const KIND = {
+    t348: factKind, d348: factKind, t679: factKind, t1112: factKind, d12: factKind,
+    bonds100({ text }) { const [a, whole] = numbers(text); return (a % (whole / 10) ? 'two' : 'one') + whole; },
+    three({ text }) {
+      const [a, b] = numbers(text), part = partOf(b), sign = text.includes('+') ? '+' : '−', have = Math.floor(a / part) % 10, to = sign === '+' ? have + b / part : have - b / part;
+      return sign + part + (part < 100 && (to < 0 || to > 9) ? 'over' : '');
+    },
+    time: ({ visual: { m } }) => (!m ? 'hour' : m % 5 ? 'single' : 'fives'),
+    frac3: ({ text }) => (text.includes('+') ? 'add' : text.startsWith('{1/') ? 'one' : 'some'),
+    round: ({ text }) => 'to' + numbers(text)[1],
+    below0: ({ text, visual }) => (visual ? 'arrow' : text.startsWith('−') ? 'up' : 'down'),
+    tenths({ text }) { const [n, d] = numbers(text); return text.includes('÷') ? 'by' + d : d === 10 ? 'tenths' : d !== 100 ? 'other' : n < 10 ? 'few' : 'hundredths'; },
+  };
+  const same = (a, b) => [a, b].map((x) => [...numbers(x.text), x.answer].sort().join()).reduce((x, y) => x === y);
+  const examples = (n) => [...new Set(Object.values(LESSONS[STATIONS[n].id] || {}).flat())];
+  // missed: the question that was just got wrong. The example is then of the same kind, with other numbers.
+  function lesson(n, missed) {
+    const { id } = STATIONS[n];
+    if (!LESSONS[id]) return null;
+    const list = missed && missed.station === n && LESSONS[id][KIND[id](missed)];
+    return list ? list.find((L) => !same(L, missed)) || list[0] : examples(n)[0];
+  }
 
   /* ---------- Pictures ---------- */
   const INK = '#17244F', PALE = '#A5AFC4', YELLOW = '#F4C430', LINE = 'var(--line)';
@@ -263,7 +410,7 @@
     },
   };
 
-  const api = { explain, lesson, LESSONS, DRAW };
+  const api = { explain, lesson, examples, DRAW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Explain = api;
 })(typeof window !== 'undefined' ? window : globalThis);
