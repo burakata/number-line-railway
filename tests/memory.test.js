@@ -169,6 +169,57 @@ test('topics: going well takes two days, and can be reached with typed clocks an
   assert.equal(topic(know, 'time'), 'quick'); assert.equal(topic(know, 'primes'), 'quick');
 });
 
+/* A topic counts the days that went well, not the days it was played. */
+const topicOf = (know, day, id = 't348') => M.report(know, day, 5).topics.find((t) => t.station.id === id).state;
+const advice = (know, day) => M.week(know, day, 2).words.practise;
+
+test('topics: a day with only a mistake is not one of the two quick days', () => {
+  const know = M.fresh(), q = times(7, 8);
+  answer(know, q, false, 1); for (let i = 0; i < 9; i++) answer(know, q, true, 2);
+  assert.equal(topicOf(know, 2), 'slow'); assert.equal(M.report(know, 2, 2).cell(7, 8), 'slow', 'the topic and the fact agree');
+  assert.match(advice(know, 2), /7 × 8\. Right last time, but not yet quick on two different days/);
+  answer(know, q, true, 3);
+  assert.equal(topicOf(know, 3), 'quick'); assert.equal(M.report(know, 3, 2).cell(7, 8), 'quick'); assert.equal(advice(know, 3), null);
+});
+
+test('topics: a slow day, and a second go, are not quick days either', () => {
+  const know = M.fresh(); answer(know, times(4, 7), true, 1, { secs: 30 }); for (let i = 3; i < 10; i++) answer(know, times(8, i), true, 2);
+  assert.equal(topicOf(know, 2), 'slow');
+  answer(know, { ...times(4, 7), repeat: true }, true, 3); assert.equal(topicOf(know, 3), 'slow');
+  answer(know, times(4, 7), true, 4); assert.equal(topicOf(know, 4), 'quick');
+});
+
+test('topics: days only in the mine need three with a right answer, and three wrong or empty ones do not count', () => {
+  const know = M.fresh(), mine = (ok, day, i = day) => answer(know, times(4, 3 + (i % 9)), ok, day, { sure: false });
+  mine(false, 1); for (let i = 0; i < 9; i++) mine(true, 2, i); mine(true, 3);
+  assert.equal(topicOf(know, 3), 'slow', 'played on three days, right on two'); mine(true, 4); assert.equal(topicOf(know, 4), 'quick');
+  assert.equal(M.state(know.facts.x3x4), 'slow', 'one fact is never called quick from there');
+});
+
+test('topics: buttons only need three days with a right first answer', () => {
+  const know = M.fresh(), prime = (ok, day) => answer(know, { text: `Is ${day} a prime number?`, answer: 'Yes', choices: ['Yes', 'No'], station: n('primes'), stage: 0 }, ok, day);
+  prime(false, 1); for (let i = 0; i < 9; i++) prime(true, 2); prime(true, 3); assert.equal(topicOf(know, 3, 'primes'), 'slow');
+  prime(true, 4); assert.equal(topicOf(know, 4, 'primes'), 'quick');
+});
+
+test('topics: a quick day and days in the mine are told apart', () => {
+  const know = M.fresh(); for (let i = 3; i < 10; i++) answer(know, times(8, i), true, 1);
+  for (const day of [2, 3, 4]) answer(know, times(8, 4), true, day, { sure: false });
+  assert.equal(topicOf(know, 4), 'slow', 'quick on one day only'); answer(know, times(8, 4), true, 5); assert.equal(topicOf(know, 5), 'quick');
+});
+
+// r: the last answers. n: the days it was played, kept since 23 December 2026. Which of the days went well was not kept.
+test('topics: an old save keeps the days that no mistake could have taken up', () => {
+  const state = (T) => M.topicState(T);
+  assert.equal(state({ r: '22222222', n: 2, day: 5 }), 'quick'); assert.equal(state({ r: '0222222222', n: 2, day: 5 }), 'slow', 'the first day may have been the mistake');
+  assert.equal(state({ r: '0222222222', n: 3, day: 5 }), 'quick'); assert.equal(state({ r: '222222222222', n: 1, day: 5 }), 'slow');
+  assert.equal(state({ r: '3333333', n: 3, day: 5 }), 'quick'); assert.equal(state({ r: '03333333', n: 3, day: 5 }), 'slow');
+  assert.equal(state({ r: '22222222', day: 5 }), 'quick', 'from before days were kept');
+  const know = M.fresh(); know.topics.t348 = { r: '0222222222', n: 2, day: 5 };
+  answer(know, times(8, 4), true, 5); assert.equal(topicOf(know, 5), 'slow', 'the same day does not count twice');
+  answer(know, times(8, 4), true, 6); assert.equal(topicOf(know, 6), 'quick', 'one more quick day settles it');
+});
+
 test('a second go at a question whose answer was just shown is counted apart', () => {
   const know = M.fresh(), q = times(7, 8);
   answer(know, q, false, 1); answer(know, { ...q, repeat: true }, true, 1); answer(know, times(3, 4), true, 1);

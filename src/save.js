@@ -123,7 +123,7 @@
       const both = (read, fits) => (v) => { const x = read(v); return x && fits(x) ? x : undefined; };
       left += Object.keys(rest).length;
       s.know.facts = all(facts, 'know', FACT, both(fact, (F) => (F.box === undefined) === (F.due === undefined)));
-      s.know.topics = all(met, 'know', PLACE, shape({ r: marks(12), 'day?': isDay, 'n?': count }));
+      s.know.topics = all(met, 'know', PLACE, shape({ r: marks(12), 'day?': isDay, 'n?': count, 'right?': count, 'rightOn?': isDay, 'quick?': count, 'quickOn?': isDay }));
       s.know.days = all(days, 'know', dates, both(day, (D) => D.right <= D.asked));
     }
     if (raw.daily !== undefined) {

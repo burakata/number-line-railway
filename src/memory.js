@@ -82,6 +82,8 @@
     const buttons = !!question.choices, mark = !ok ? '0' : !sure || buttons ? '3' : secs <= pace ? '2' : '1';
     if (question.station !== null && question.station !== undefined) {
       const id = STATIONS[question.station].id, T = know.topics[id] = know.topics[id] || { r: '' };
+      if (T.right === undefined) for (const part of ['right', 'quick']) { T[part] = daysSoFar(T, part); if (T[part] && T.day !== undefined) T[part + 'On'] = T.day; }
+      for (const part of [ok && 'right', mark === '2' && 'quick']) if (part && T[part + 'On'] !== day) { T[part]++; T[part + 'On'] = day; } // different days with one
       T.r = (T.r + mark).slice(-12);
       if (T.day !== day) T.n = (T.n || (T.day === undefined ? 0 : 1)) + 1; // how many days it was played
       T.day = day;
@@ -119,13 +121,20 @@
     return (F.good === undefined ? goodSoFar(F.r) : F.good) >= (F.tap ? 3 : 2) ? 'quick' : 'slow';
   }
 
+  /* On how many days a topic had a first answer that was right, or right and quick. Saves from before 24 December 2026 hold only the
+     last answers and the days it was played, so a day counts there unless one of the other answers may have been all there was of it. */
+  function daysSoFar(T, part) {
+    if (T[part] !== undefined) return T[part];
+    const others = T.r.replace(part === 'quick' ? /2/g : /[123]/g, '').length;
+    return others === T.r.length ? 0 : Math.max(1, (T.n === undefined ? 3 : T.n) - others); // still earlier ones did not count days at all
+  }
+
   function topicState(T) {
     if (!T || !T.r) return 'new';
     if (T.r.length < 5) return 'started';
     const many = (marks) => T.r.replace(marks, '').length / T.r.length, right = many(/0/g), timed = many(/[03]/g), quick = many(/[013]/g);
-    const days = T.n === undefined ? 3 : T.n; // earlier saves did not count them
     if (right < 0.7) return 'tricky';
-    return right >= 0.85 && (timed ? days >= 2 && quick / timed >= 0.6 : days >= 3) ? 'quick' : 'slow';
+    return right >= 0.85 && (timed ? daysSoFar(T, 'quick') >= 2 && quick / timed >= 0.6 : daysSoFar(T, 'right') >= 3) ? 'quick' : 'slow';
   }
 
   /* Today's train. Leg 1 brings back what was missed on earlier days, leg 2 moves on along
