@@ -25,7 +25,7 @@ Raporlar yazıldıkları günün kaydıdır, içlerindeki puanlar ve bulgular de
 | 5. Kopya geri yüklenince ziyaret sayacı sürüyor | Düzeltildi, yayında değil | Dosya bir oyuncunun kaydının yerine geçince o oyuncunun ziyareti biter: ilk nokta, yeni işlem, dosyadaki seviye ve mil. Haritaya bakmak, vazgeçmek ya da başka oyuncuyu geri yüklemek işlemi bozmaz | [copies.js](../src/game/copies.js), [game/yard.js](../src/game/yard.js) | [tests/browser/yard.js](../tests/browser/yard.js) "a copy put back", "a copy of another player" |
 | 6. Veli bütün bir ziyareti göremeyebilir | Düzeltildi, yayında değil | Kayıtlı alıştırması olmayan oyuncunun sayfası, Goods Yard'ın mil verdiğini ama burada görünmediğini ve sayfayı neyin doldurduğunu söyler. "Last played" yerine "Last recorded practice" yazar. Goods Yard konulara yine katılmaz | [grown-ups.js](../src/game/grown-ups.js), [copies.js](../src/game/copies.js), [players.css](../src/players.css) | [players.js](../tests/browser/players.js) "grown-ups: a player without recorded practice", "the players' pages fit" |
 
-Kanıt: `npm test` 128 test geçti. Bu bilgisayardaki tam tarayıcı turunda 101 testten biri, değişmeyen bir bölümde, bilgisayar başka işle doluyken zaman aşımına uğradı. Yeniden çalıştırılınca geçti.
+Kanıt: `npm test` 128, `npm run test:browser` 101 test. Hepsi hem GitHub'da hem bu bilgisayarda geçti.
 
 Raporun oyun önerileri (yazılı toplam dolmadan önce tahmin sormak, beşinci işlemden sonra teslim sahnesi) yapılmadı: önce bir çocuğun oynaması bekleniyor.
 
