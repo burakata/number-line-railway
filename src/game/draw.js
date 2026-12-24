@@ -14,6 +14,28 @@
   // For explanations: lines break between sentences where they can, and never inside a sum.
   const unbroken = (text) => rich(text).replace(/ ([×÷+−=]) /g, '\u00a0$1\u00a0').split(/(?<=[.?]) /).map((x) => `<i>${x}</i>`).join(' ');
 
+  /* What someone who cannot see the picture hears: what there is to see, never the answer to its question. */
+  const many = (n, thing) => `${n} ${thing}${n === 1 ? '' : 's'}`;
+  const HEAR = {
+    dots({ n }) { // one by one, to be counted
+      const full = n > 5 ? Math.floor(n / 5) : 0, rest = Array(n - full * 5).fill('dot').join(', ');
+      return 'Dots to count: ' + [full && `${many(full, 'full row')} of 5`, rest].filter(Boolean).join(', then ');
+    },
+    line({ min, max, label, at }) {
+      let low = at - 1, high = at + 1;
+      while (low % label) low--;
+      while (high % label) high++; // the numbers written on each side of the arrow
+      const down = at - low, up = high - at, near = down < up && down !== at ? low : high; // so many marks from 0 would be the answer itself
+      const where = down === up ? `halfway between ${fmt(low)} and ${fmt(high)}` : `${many(Math.abs(at - near), 'mark')} to the ${near < at ? 'right' : 'left'} of ${fmt(near)}`;
+      return `A number line from ${fmt(min)} to ${fmt(max)}. The marks go up in ones. The arrow is ${where}`;
+    },
+    clock({ h, m }) {
+      const next = h % 12 + 1, by5 = Math.floor(m / 5) || 12;
+      const short = !m ? `points straight at ${h}` : m < 15 ? `is just past ${h}` : m >= 45 ? `is just before ${next}` : `is ${m === 30 ? 'halfway ' : ''}between ${h} and ${next}`;
+      return `A clock. The short hand ${short}. The long hand points to ${m % 5 ? `${many(m % 5, 'small mark')} past ` : ''}${by5}`;
+    },
+  };
+
   const DRAW = {
     dots({ n }) {
       const rows = Math.ceil(n / 5);
@@ -22,7 +44,7 @@
         const x = 26 + (i % 5) * 46, y = 26 + Math.floor(i / 5) * 46;
         s += `<circle cx="${x}" cy="${y}" r="18" fill="${i < n ? 'var(--line)' : '#fff'}" stroke="${i < n ? 'var(--line)' : '#C3CFEA'}" stroke-width="3"/>`;
       }
-      return [236, rows * 46 + 6, s, 'Dots to count'];
+      return [236, rows * 46 + 6, s, HEAR.dots({ n })];
     },
     line({ min, max, step, label, at }) {
       const x = (v) => 30 + ((v - min) / (max - min)) * 540;
@@ -33,7 +55,7 @@
         if (big) s += `<text x="${x(v)}" y="118" text-anchor="middle" font-size="26" fill="#0C1B5C">${fmt(v)}</text>`;
       }
       s += `<path d="M${x(at)} 50l-15-26h10V4h10v20h10z" fill="var(--line)"/>`;
-      return [600, 126, s, 'A number line with an arrow'];
+      return [600, 126, s, HEAR.line({ min, max, label, at })];
     },
     coins({ coins }) {
       const look = { 1: [21, '#B8683A'], 2: [26, '#B8683A'], 5: [20, '#A9B2C6'], 10: [25, '#A9B2C6'], 20: [24, '#A9B2C6'], 50: [31, '#A9B2C6'] };
@@ -58,9 +80,9 @@
       s += `<path d="M100 100L${hx} ${hy}" stroke="#0C1B5C" stroke-width="9" stroke-linecap="round"/><path d="M100 100L${mx} ${my}" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="7" fill="#0C1B5C"/>`;
       if (count !== undefined) {
         for (let v = 5; count && v <= m; v += 5) { const [a, b] = p(v * 6, 112); s += `<text x="${a}" y="${b + 7}" text-anchor="middle" font-size="21" fill="var(--line)">${v}</text>`; }
-        return [250, 250, `<g transform="translate(25 25)">${s}</g>`, 'An analogue clock', 1.1];
+        return [250, 250, `<g transform="translate(25 25)">${s}</g>`, HEAR.clock({ h, m }), 1.1];
       }
-      return [200, 200, s, 'An analogue clock', 1.3];
+      return [200, 200, s, HEAR.clock({ h, m }), 1.3];
     },
     ...Explain.DRAW,
   };

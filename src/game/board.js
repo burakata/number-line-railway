@@ -44,7 +44,7 @@
     return `${g.name}. ${fact} `;
   }
 
-  const spoken = (text) => text.replace('□', 'what').replace(/[{}]/g, '').replace('−', 'minus');
+  const spoken = (text) => text.replace('□p', '□ p').replace('□', 'what').replace(/[{}]/g, '').replace(/− ?/g, 'minus ');
 
   function ask(look = '', noteHtml = '', visual = state.run.q.visual) {
     const q = state.run.q, el = $('ask');
