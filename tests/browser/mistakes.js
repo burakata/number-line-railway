@@ -57,7 +57,9 @@ module.exports = (t) => {
     await G.page.waitForTimeout(350); await G.run(() => { const b = document.querySelector('#lesson [data-step]'); b.click(); b.click(); }); assert.deepEqual(await step(), [2, 1, 'Next step', 'Close'], 'one tap, one step');
     await G.page.keyboard.press('Escape'); assert.equal(await G.run(() => document.querySelector('#lesson').open), false);
     await G.page.click('.note [data-lesson]'); for (let i = 0; i < 2; i++) { await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]'); }
-    assert.deepEqual(await step(), [3, 1, 'Carry on', 'Try it']); assert.equal(await G.page.innerText('#lesson .slot'), '63');
+    assert.deepEqual(await step(), [3, 1, 'Carry on', 'Try it']);
+    const [shown, answer, same] = await G.run(() => { const q = __run().q, L = Explain.lesson(q.station, q); return [document.querySelector('#lesson .slot').innerText, Questions.fmt(L.answer), L.text === q.text]; });
+    assert.equal(shown, answer); assert.equal(same, false, 'the example has other numbers than the question');
     await G.page.waitForTimeout(350); await G.page.click('#lesson [data-step]');
     assert.equal(await G.run(() => JSON.stringify([localStorage.getItem('number-line-v1'), __run().asked, __run().misses.length])), before);
     assert.match(await G.page.innerText('.note'), /Next question/); await G.next(); await G.phase('ask', 2); await G.answer(); await G.phase('ask', 3);
