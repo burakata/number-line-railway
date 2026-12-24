@@ -121,3 +121,20 @@ Tek oturum öğrenme etkisini kanıtlamaz. İlk karar için en yararlı gözlem,
 - **Ek canlı denemeler.** Boş tarayıcı profilleri ve düz sahneyle iki sekme, dokunma hedefleri, kesirlerde Show me ve madendeki üç saat sınandı. Kayıt kaybı ve düğme engeli yukarıdaki adımlarla gözlendi. Canlı ayarlar değiştirilmedi.
 - **Yerel.** 91 birim testi ve 56 tarayıcı testi geçti. İlk tarayıcı denemesinde iki zaman aşımı ve üç iptal edilen indirme vardı. Son çalıştırmada [test yürütücüsünün](../tests/browser/game.test.js) eşzamanlılığı yalnızca bellekte 5'ten 1'e indirildi. Kontroller ve süre sınırları aynı kaldı. Tüm tarayıcı testleri sırayla yaklaşık 8 dakika 43 saniyede tamamlandı. Kayıt çakışması ve iki günlük konu değerlendirmesi ayrıca kurgusal verilerle sınandı.
 - **Sınırlar.** Ekran ölçüleri tarayıcıda canlandırıldı. Fiziksel telefon, okul tableti, Safari, Firefox, ekran okuyucu, ses ve çocuklarla kullanım bu turda denenmedi. Görsel anlatımların öğrenme üzerindeki etkisi henüz ölçülmedi.
+
+## Benim değerlendirmem
+
+İlk sütundaki puanlar [23 Aralık raporundan](ilk-oyun-incelemesi-2026-12-23.md) geliyor. İkinci sütunu 24 Aralık incelemesinin bulgularına göre sonradan puanladım. Bunlar kişisel ürün değerlendirmelerim. Çocuklarla öğrenme veya kullanılabilirlik araştırması yapılmadı.
+
+| Alan | 23 Aralık | 24 Aralık | Fark | Puanın gerekçesi |
+| --- | ---: | ---: | ---: | --- |
+| Görsel tasarım ve atmosfer | 9/10 | 9/10 | 0 | Harita, tren dünyasının görsel dilini koruyor. |
+| Özgünlük | 9/10 | 9/10 | 0 | Madende soruyu seçmek ve taş biriktirmek hâlâ oyunun en ayırt edici fikri. |
+| Eğlence | 8/10 | 8/10 | 0 | Kaya seçimi güçlü. Beş doğrunun altında kalan oyuncu hâlâ bonusu kaçırıyor. |
+| Matematik pratiği | 8/10 | 9/10 | +1 | Yarım kalan soru korunuyor. Yanlış işlem yeniden karşıma çıkıyor. |
+| Matematik öğretme | 5/10 | 7/10 | +2 | Eş parçaları vagonda görebiliyorum. Show me bazen farklı bir işleme geçiyor. |
+| Uzun vadeli oynanabilirlik | 6/10 | 7/10 | +1 | Harita sıradaki hedefi gösteriyor. Ortak cihazda herkes kendi hattına dönebiliyor. |
+| Mobil deneyim | 7/10 | 7/10 | 0 | Tuşlar ekrana sığıyor. Rozet, yatay ekranda Go düğmesine dokunmayı engelledi. |
+| Teknik altyapı | 8/10 | 8/10 | 0 | Yedekleme ve geri yükleme başarılı. Eski sekme yeni ilerlemeyi silebildi. |
+
+**Puanların kapsamı.** 24 Aralık sütunu [inceleme anındaki sürümü](https://github.com/burakata/number-line-railway/tree/d6e64132317212f70191fe94647148c6cc7a2dd3) değerlendiriyor. Aynı gün daha sonra yapılan düzeltmeler bu puanlara dahil değil.
