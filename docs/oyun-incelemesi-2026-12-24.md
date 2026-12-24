@@ -8,11 +8,11 @@ Bu belge geliştiricinin güncelleyebileceği bir inceleme kaydıdır. Öncelikl
 
 | Sıra | İş | Kanıt | Durum ve doğrulama |
 | --- | --- | --- | --- |
-| 1 | [Eski sekmenin kaydı geri almasını önle](#kayit) | Canlı oyun ve yerel kayıt motoru | Açık |
-| 2 | [Dokunuşları oyun düğmelerine ulaştır](#dokunus) | Canlı 3D görüntüler ve hedef ölçümü | Açık |
-| 3 | [Show me dersini işlemle eşleştir](#ders) | Canlı kesir sorusu | Açık |
-| 4 | [Veli raporunda hangi günlerin sayıldığını netleştir](#rapor) | Yerel veri simülasyonu | Kural kararı gerekiyor |
-| 5 | [Görsel soruların ipuçlarını sesli erişime aç](#erisim) | Kod incelemesi | Ekran okuyucuyla doğrulanmalı |
+| 1 | [Eski sekmenin kaydı geri almasını önle](#kayit) | Canlı oyun ve yerel kayıt motoru | Düzeltildi: [PR 13](https://github.com/burakata/number-line-railway/pull/13), `a7c6e33`. Yerelde doğrulandı: inceleme adımlarını izleyen test `main` üzerinde aynı hatayı verdi, bu dalda geçti. Canlıda henüz yok |
+| 2 | [Dokunuşları oyun düğmelerine ulaştır](#dokunus) | Canlı 3D görüntüler ve hedef ölçümü | Kapandı: Netlify rozeti 24 Aralık 2026'da kapatıldı. Canlı sayfada altı ekran boyunda hiçbir düğmenin üstünü örtmüyor. Kod değişmedi |
+| 3 | [Show me dersini işlemle eşleştir](#ders) | Canlı kesir sorusu | Düzeltildi: [PR 14](https://github.com/burakata/number-line-railway/pull/14), `07002f7`. Yerelde doğrulandı: toplama ve miktarın kesri ayrı ayrı denendi, 12 konunun her soru türünün kendi örneği var. Canlıda henüz yok |
+| 4 | [Veli raporunda hangi günlerin sayıldığını netleştir](#rapor) | Yerel veri simülasyonu | Düzeltildi: [PR 15](https://github.com/burakata/number-line-railway/pull/15), `0fdd83f`. Kural onaylandı: konu da yalnızca başarılı günleri sayıyor. Yerelde bu belgedeki örnek ve istenen üç durumla doğrulandı. Canlıda henüz yok |
+| 5 | [Görsel soruların ipuçlarını sesli erişime aç](#erisim) | Kod incelemesi | Düzeltildi: [PR 16](https://github.com/burakata/number-line-railway/pull/16). Yerelde doğrulandı: 720 saatin ve sayı doğrularının cevabı yalnızca etiketten bulunabiliyor, hiçbir etiket cevabı söylemiyor. Gerçek bir ekran okuyucuyla denenmedi. Canlıda henüz yok |
 
 ## Önceki incelemeden bu yana
 

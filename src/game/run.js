@@ -76,7 +76,7 @@
     scene.rocks(state.run.mine.slots); scene.choose(-1);
     main.querySelector('.play').classList.add('picking'); $('ask').innerHTML = '';
     $('where').innerHTML = '<span>Which rock?</span>';
-    $('pad').innerHTML = `<div class="rocks">${state.run.mine.slots.map((s, i) => `<button type="button" data-rock="${i}" style="--gem:${s.gem.colour}"><kbd aria-hidden="true">${i + 1}</kbd><span class="sr">${Gems.SIZES[i]} rock: </span>${s.q.visual ? picture(s.q.visual) : `<b class="${s.q.text.length > 17 ? 'long' : s.q.text.length > 11 ? 'mid' : ''}">${rich(s.q.text.replace(/ = □$/, ''), '<i class="gap"></i>')}</b>`}<span class="inside"><i class="dot"></i>${s.gem.name}${state.save.gems[s.gem.id] ? '' : ' <em>New</em>'}</span></button>`).join('')}</div>`;
+    $('pad').innerHTML = `<div class="rocks">${state.run.mine.slots.map((s, i) => `<button type="button" data-rock="${i}" style="--gem:${s.gem.colour}"><kbd aria-hidden="true">${i + 1}</kbd><span class="sr">${Gems.SIZES[i]} rock: ${s.q.visual ? '' : `${spoken(s.q.text.replace(/ = □$/, ''))}. `}</span>${s.q.visual ? `${picture(s.q.visual)}<span class="sr">. </span>` : `<b aria-hidden="true" class="${s.q.text.length > 17 ? 'long' : s.q.text.length > 11 ? 'mid' : ''}">${rich(s.q.text.replace(/ = □$/, ''), '<i class="gap"></i>')}</b>`}<span class="inside"><i class="dot"></i>${s.gem.name}${state.save.gems[s.gem.id] ? '' : ' <em>New</em>'}</span></button>`).join('')}</div>`;
     $('live').textContent = `${state.run.card ? showCard(state.run.card) : ''}Which rock? Press 1, 2 or 3.`;
     updateHud();
   }
