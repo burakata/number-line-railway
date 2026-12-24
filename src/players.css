@@ -56,6 +56,8 @@
   .both { padding: 14px 14px 10px; } .week { padding: 16px; } .week li i { width: 36px; height: 36px; } .week li:not(.on) i { width: 24px; height: 24px; margin-block: 6px 10px; } .week ol::before { top: 14px; }
   .alarm { flex-wrap: wrap; } .alarm .plain { flex: 1 1 100%; } .alarm p { flex: 1 1 0; } #box .row > * { flex: 1 1 100%; }
 }
+/* The narrowest phones: two long dates and a label do not fit beside each other, so each label stands above its two values */
+@media (max-width: 380px) { .both tr { display: grid; grid-template-columns: 1fr 1fr; } .both thead td { display: none; } .both tbody th { grid-column: 1 / -1; border-bottom: 0; padding-bottom: 0; } .both td { padding-top: 0; } }
 @media (min-width: 481px) and (max-height: 500px) {
   [data-view="drivers"] .scene, [data-view="pictures"] .scene { height: 58px; }
   .drivers { padding: 15px 20px 14px; } .drivers h2 { font-size: 23px; } .drivers ul { margin-top: 6px; gap: 6px; } .drivers li button { padding: 6px 4px; } .drivers li .badge, .plus { width: 74px; margin-bottom: 5px; } .plus { font-size: 40px !important; border-width: 3px; } .drivers li b { font-size: 20px; } .drivers li span { font-size: 16px; line-height: 1.2; }

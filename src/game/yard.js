@@ -29,6 +29,9 @@
     v.held = null; v.lit = []; v.writing = false;
   }
 
+  // A copy has taken the place of this player's save, so the sums of the visit before it are not in there.
+  function dropVisit(who) { if (v && v.who === who) v = null; }
+
   function yard() {
     if ((freshen() || {}).gone) return Game.play();
     resume(); land = null; drag = null;
@@ -191,15 +194,16 @@
   }
   function undo() {
     settle(); if (v.over || !v.y.undo()) return;
-    letGo(); v.typed = ''; say('One step back.', v.y.now()); draw();
+    letGo(); v.typed = accepted(); say('One step back.', v.y.now()); draw();
   }
 
   /* ---------- The answer ---------- */
+  const accepted = () => (v.y.given() ? String(v.y.task.answer) : ''); // a right answer given early still counts, so it stays in the box
   function press(k) {
     settle(); if (v.over) return;
     letGo(); v.writing = true;
     if (k === 'go') { answer(); return; }
-    if (k === 'rub') v.typed = v.typed.slice(0, -1); else if (v.typed.length < 5) v.typed = v.typed === '0' ? k : v.typed + k;
+    if (k === 'rub') v.typed = v.typed.slice(0, -1); else if (v.typed.length < 5) v.typed = v.typed === '0' || v.typed === accepted() ? k : v.typed + k; // a new number, not more digits behind the one that counts
     draw();
   }
   function answer() {
@@ -214,10 +218,11 @@
   function finish() {
     const { y } = v, was = state.save.yard, last = v.at + 1 >= SUMS, before = state.save.miles;
     letGo(); v.over = true; v.typed = String(y.task.answer);
-    state.save.yard = Yard.step(was, y.how()); state.save.miles += MILES; store(); $('milesTotal').textContent = fmt(state.save.miles);
+    if (y.task.level === was.level) state.save.yard = Yard.step(was, y.how()); // the level may have changed in another window since this sum began
+    state.save.miles += MILES; store(); $('milesTotal').textContent = fmt(state.save.miles);
     if (last) sounds.finish(); else sounds.right(v.at);
     draw(); root.querySelectorAll('.count-of i')[v.at].className = 'in';
-    const right = `Yes. ${y.task.text} = ${y.task.answer}. ${last ? `That was ${SUMS} sums and ${SUMS * MILES} miles.` : `You earned ${MILES} miles.`}`, train = Scene.TRAINS.find((t) => t.miles > before && t.miles <= before + MILES), up = state.save.yard.level > was.level && 'Three in a row with no help! Harder sums come next.';
+    const right = `Yes. ${y.task.text} = ${y.task.answer}. ${last ? `That was ${SUMS} sums and ${SUMS * MILES} miles.` : `You earned ${MILES} miles.`}`, train = Scene.TRAINS.find((t) => t.miles > before && t.miles <= before + MILES), up = state.save.yard.level > was.level && 'Harder sums come next.';
     say(right, train ? `New train: ${train.name}. It is waiting in the engine shed.` : up || (last ? 'The yard is tidy.' : `The yard has ${Yard.load([0, 1, 2].map((c) => (c < y.kinds.length ? y.bay(c) : 0)))}.`));
     find('.pad').innerHTML = `<button type="button" class="enter" data-next>${last ? `${SUMS} more sums` : 'Next sum'}</button>${last ? '<button type="button" class="leave" data-act="home">Back to the map</button>' : ''}`;
     find('[data-next]').focus({ preventScroll: true });
@@ -272,7 +277,7 @@
     else if (e.key === 'Backspace') { e.preventDefault(); press('rub'); }
     else if (e.key === 'Escape') { if (v.over) return; settle(); letGo(); say(v.y.now()); draw(); }
     else if (e.key === 'z' && e.ctrlKey || e.key === 'u') { e.preventDefault(); undo(); }
-    else if (e.key === 'h') hint();
+    else if (e.key === 'h') { if (!e.repeat) hint(); }
     else if (e.key.startsWith('Arrow') && !v.over) {
       e.preventDefault(); if (v.writing) { v.writing = false; draw(); } // on a low screen the keys stand where the train is
       const on = document.activeElement.dataset.at, c = on && +on.slice(-1);
@@ -284,5 +289,5 @@
   window.addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (shown()) { settle(); draw(); } }, 80); });
 
   const visit = () => v; // the sum on the page, for start.js and the tests
-  Object.assign(Game, { yard, visit });
+  Object.assign(Game, { yard, visit, dropVisit });
 })(window.Game);

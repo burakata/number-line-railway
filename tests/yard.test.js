@@ -261,5 +261,31 @@ test('help: refused moves and Undo cost nothing, wrong answers and full hints ar
   for (let i = 0; i < 9; i++) {
     y.move('yard0', 'yard1'); y.move('train0', 'yard0'); y.undo(); y.help(); y.move('train0', 'yard1'); y.move('train1', 'yard1'); y.undo();
   }
-  assert.equal(y.how(), 'clean'); y.check(715); assert.equal(y.how(), 'fine'); y.help(); y.help(); y.help(); assert.equal(y.how(), 'hard');
+  assert.equal(y.how(), 'clean'); y.check(715); assert.equal(y.how(), 'fine'); y.help(); y.help(); y.check(715); assert.equal(y.how(), 'hard');
+});
+
+test('help: the same full instruction counts once, however often it is read and whatever is moved and taken back in between', () => {
+  const ask = (y, n) => { let h; for (let i = 0; i < n; i++) h = y.help(); return h; };
+  each((t) => {
+    const two = Yard.create(t), four = Yard.create(t); ask(two, 2); ask(four, 4); assert.deepEqual([two.how(), four.how()], ['fine', 'fine'], t.text);
+    for (let i = 0; i < 4; i++) { const h = ask(four, 2); assert.ok(four.move(h.from, h.to).ok); assert.ok(four.undo()); }
+    assert.equal(four.how(), 'fine', `${t.text}: done, taken back and asked again`);
+  }, 200);
+  const y = Yard.create(Yard.task(47, '+', 38)), say = ask(y, 2).say; y.move('train1', 'yard1');
+  assert.equal(ask(y, 2).say, say); assert.equal(y.how(), 'fine', 'another load was moved, the instruction is still the same one');
+});
+
+test('help: full help on three different steps makes a sum hard, and two such sums in a row still lower the level', () => {
+  each((t, level) => {
+    const y = Yard.create(t); finish(y); y.help(); assert.equal(y.help().step, 2); assert.equal(y.how(), 'hard', t.text); // the last one is how to write it
+    if (level) assert.equal([y.how(), y.how()].reduce(Yard.step, { level }).level, level - 1);
+  }, 200);
+});
+
+test('an early right answer counts until a wrong one is given after it, also when a step is taken back', () => {
+  const early = () => { const y = Yard.create(Yard.task(85, '−', 62)); assert.ok(!y.given()); assert.deepEqual([y.check(23).right, y.done(), y.given()], [true, false, true]); y.move('yard0', 'train0'); y.undo(); return y; };
+  const load = (y) => { y.move('yard0', 'train0'); y.move('yard1', 'train1'); assert.ok(y.tidy()); };
+  const left = early(); assert.ok(left.given()); load(left); assert.ok(left.done());
+  const changed = early(); assert.ok(!changed.check(24).right); assert.ok(!changed.given()); load(changed);
+  assert.ok(!changed.done()); assert.equal(changed.now(), 'The yard is tidy. Now write the answer.'); assert.ok(changed.check(23).done); assert.ok(changed.done());
 });

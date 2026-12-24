@@ -51,7 +51,8 @@
   }
 
   /* ---------- Up and down the levels ---------- */
-  // Three tasks without help go up one level, two hard ones in a row go down one. Anything between changes nothing.
+  // Three clean tasks go up one level, two hard ones in a row go down one. Anything between takes nothing away, so the three need not be in a row.
+  // Clean: no wrong answer and no full instruction. The first step of a hint, which only says where to look, is still clean.
   // Refused moves and Undo never count: trying things out is how the yard is meant to be used.
   function step(track, how) {
     let { level = 0, good = 0, hard = 0 } = track || {};
@@ -68,9 +69,11 @@
   function create(t) {
     const A = digits(t.a), B = digits(t.b), add = t.op === '+', top = t.columns - 1, kinds = [0, 1, 2].slice(0, t.columns), past = [];
     // bay: how many stand in each column. moved: has the train's part of this column been moved?
-    // swaps: exchanges between this column and the next one up. given: the child has written the right answer.
+    // swaps: exchanges between this column and the next one up. given: the child has written the right answer, and no wrong one since.
+    // told: the full instructions already read. Each counts once, also when a step is taken back and done again.
     let s = { bay: A.slice(), moved: [false, false, false], swaps: [0, 0, 0] };
-    let given = false, wrong = 0, shown = 0, hint = null;
+    let given = false, wrong = 0, hint = null;
+    const told = new Set();
 
     const waits = (c) => B[c] > 0 && !s.moved[c];
     const waiting = () => B.map((n, c) => (waits(c) ? n : 0));
@@ -192,7 +195,7 @@
       const n = nextStep(), again = hint === n.look;
       hint = n.look;
       if (!again) return { say: n.look, step: 1, from: n.from, to: null };
-      shown++;
+      told.add(n.act);
       return { say: n.act, step: 2, from: n.from, to: n.to };
     }
 
@@ -203,7 +206,7 @@
         given = true;
         return { right: true, done: tidy(), say: tidy() ? `Yes. ${t.text} = ${t.answer}.` : `Yes, ${t.answer} is right. Now make the yard show it.` };
       }
-      wrong++;
+      wrong++; given = false;
       if (moving()) return { right: false, done: false, say: `Not yet. The train still ${add ? 'has' : 'needs'} ${load(waiting())}.` };
       return { right: false, done: false, say: `${fmt(n)} would be ${load(digits(n))}. The yard has ${load(s.bay)}.` };
     }
@@ -211,13 +214,14 @@
     return {
       task: t, kinds, empty, why, amount, move, undo, now, column, help, check, tidy,
       done: () => given && tidy(),
+      given: () => given,
       canUndo: () => past.length > 0,
       bay: (c) => s.bay[c], // how many are in the yard
       train: (c) => ({ n: B[c], moved: s.moved[c] }),
       swaps: (c) => s.swaps[c],
       most: (c) => (add ? A[c] + B[c] + (c ? 1 : 0) : A[c] + (c < top ? 10 : 0)), // the room this column can need
       value: () => s.bay[0] + 10 * s.bay[1] + 100 * s.bay[2],
-      how: () => (wrong + shown === 0 ? 'clean' : wrong + shown > 2 ? 'hard' : 'fine'),
+      how: () => { const n = wrong + told.size; return n === 0 ? 'clean' : n > 2 ? 'hard' : 'fine'; },
     };
   }
 

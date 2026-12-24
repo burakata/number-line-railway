@@ -69,6 +69,15 @@ module.exports = (t) => {
     assert.match(await G.page.innerText('#shedButton'), /700 miles/, 'the one playing goes on');
   });
 
+  t.test("grown-ups: a player without recorded practice is told what fills the page, and that the Goods Yard does not", async (t) => {
+    const says = /Today's train or Practice fills this page\. The Goods Yard earns miles, but it does not show here\./, row = async (G) => { const { text } = await download(G, '.copies [data-copy]'); await putFile(G, text); return (await G.page.innerText('.both tbody tr:first-child')).replace(/\s+/g, ' ').trim(); };
+    const never = await open(t); await grownUps(never); assert.match(await never.page.innerText('.results .lead'), says); assert.match(await never.page.innerText('.people'), /Nothing yet/);
+    const yard = await open(t, { save: { miles: 90, yard: { level: 0, good: 1, hard: 0 } } }); await grownUps(yard); assert.equal(await yard.page.innerText('#resultTitle'), 'Nothing to show yet'); assert.match(await yard.page.innerText('.results .lead'), says); assert.match(await yard.page.innerText('.people'), /90 miles/);
+    assert.equal(await row(yard), 'Last recorded practice Not known Not known');
+    const old = await open(t, { save: { miles: 90, know: missed() } }); await grownUps(old); assert.doesNotMatch(await old.page.innerText('main'), /Goods Yard|Nothing to show/); assert.match(await old.page.innerText('.people'), /Last recorded practice: Today/); assert.equal(await old.page.locator('.states li').count() > 0, true);
+    assert.equal(await row(old), 'Last recorded practice Today Today');
+  });
+
   t.test('players: another picture keeps the progress, and removing needs its name', async (t) => {
     const G = await open(t, { save: { miles: 640 } }); await second(G, { year: 0, met: true, miles: 90 }); await G.home(); await G.page.click('[data-drive=engine]'); await grownUps(G);
     await G.page.click('[data-change=engine]'); await G.page.click('[data-picture=whistle]'); await G.page.click('[data-settle]');
@@ -88,6 +97,10 @@ module.exports = (t) => {
     const apart = async () => assert.equal(await G.run(() => { const r = [...document.querySelectorAll('.brand, .top-tools > *')].map((e) => e.getBoundingClientRect()).filter((x) => x.width); return r.some((a, i) => r.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)); }), false, 'the buttons at the top lie over each other');
     await apart(); await G.home(); await G.page.waitForSelector('.drivers'); await fits('choosing a player', true); await apart();
     await G.page.click('[data-drive=engine]'); await grownUps(G); await fits('the page for grown-ups', true); await apart();
+    // Both sides of a copy with the widest things that can stand there: a long label, a date and Newer.
+    const text = await G.run(() => { const old = JSON.parse(Save.open(localStorage).copy(['engine']).text), day = Memory.dayOf(); old.players[0].save.know.days = { [day - 100]: { asked: 9, right: 9 } }; const s = Game.state.save; s.know.days = { [day - 90]: { asked: 9, right: 9 } }; Game.store(); return JSON.stringify(old); });
+    await putFile(G, text); assert.match(await G.page.innerText('.both'), /Newer[^]*Last recorded practice/); await fits('both sides of a copy', true);
+    assert.deepEqual(await G.run(() => { const r = document.querySelector('.both').getBoundingClientRect(); return [...document.querySelectorAll('.both *')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right || q.left < r.left || e.scrollWidth > e.clientWidth + 1 && e.matches('th, td')); }).map((e) => e.outerHTML); }), [], 'inside the frame'); await G.page.click('main [data-act=report]');
     await G.page.click('[data-change=engine]'); await fits('choosing a picture', size[1] < 600 && size[0] < 400);
   });
 

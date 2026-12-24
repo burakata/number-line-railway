@@ -35,7 +35,7 @@
   const parse = (text) => { try { const v = JSON.parse(text); return isMap(v) ? v : null; } catch { return null; } };
   const fresh = () => ({ year: null, here: {}, open: {}, met: false, stamps: {}, miles: 0, train: 'pip', best: {}, pick: {}, pace: 5, sound: true,
     know: Memory.fresh(), daily: { day: 0, at: 0, right: 0 }, gems: {}, // gems: { ruby: { n: how many, bright: found shining } }
-    yard: { level: 0, good: 0, hard: 0 } }); // the Goods Yard: good and hard sums in a row, as Yard.step() counts them
+    yard: { level: 0, good: 0, hard: 0 } }); // the Goods Yard: clean sums so far and hard ones in a row, as Yard.step() counts them
 
   // Choices, not progress: one of these alone can be written into a save that has moved on in another window.
   const CHOICES = new Set(['year', 'met', 'train', 'pick', 'sound']);
