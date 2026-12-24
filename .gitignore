@@ -12,5 +12,6 @@
 Thumbs.db
 
 .playwright-mcp/
+.verify/
 node_modules/
 site/
