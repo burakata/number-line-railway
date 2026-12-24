@@ -271,3 +271,56 @@ test("today's train: put away with another form waiting, it is still there, and 
   assert.equal(went.length, 19); assert.equal(went[0].text, '3 × 4 = □'); assert.equal(went[2].text, q.text); assert.equal(went[2].kind, 'again');
   assert.equal(went.filter((x) => x.related).length, 2, 'both are put right, so both turn round');
 });
+
+/* The week in words */
+test('week: days, questions and right at the first go, for the last seven days only', () => {
+  const know = M.fresh();
+  answer(know, times(2, 3), true, 13); // eight days ago
+  answer(know, times(2, 4), true, 14); answer(know, times(2, 5), false, 14); answer(know, { ...times(2, 5), repeat: true }, true, 14);
+  answer(know, times(2, 4), true, 20);
+  const w = M.week(know, 20, 2);
+  assert.deepEqual([w.days, w.asked, w.right], [2, 3, 2]);
+  assert.equal(w.words.played, 'Played on 2 of the last 7 days.'); assert.equal(w.words.asked, '3 questions, 2 right at the first go.');
+  assert.ok(!JSON.stringify(M.week(know, 20, 2)).includes('%'), 'never a share');
+  assert.equal(M.week(know, 14, 2).words.asked, '3 questions, 2 right at the first go.', 'what comes after the day is not counted');
+});
+
+test('week: newly learned is the first time a fact is going well, and only while it still is', () => {
+  const know = M.fresh(), learned = (day) => M.week(know, day, 2).learned;
+  answer(know, times(3, 4), true, 10); assert.deepEqual(learned(10), [], 'one good day is not enough');
+  answer(know, times(3, 4), true, 11); assert.deepEqual(learned(11), ['3 × 4']);
+  assert.deepEqual(learned(17), ['3 × 4']); assert.deepEqual(learned(18), [], 'a week later it is not new');
+  answer(know, times(3, 4), false, 12); assert.deepEqual(learned(12), []);
+  answer(know, times(3, 4), true, 20); answer(know, times(3, 4), true, 21);
+  assert.equal(M.state(know.facts.x3x4), 'quick'); assert.deepEqual(learned(21), [], 'learned again is not newly learned');
+  const clock = { ...Q.make(Q.STATIONS[n('time')], 2) }; for (const d of [21, 22]) answer(know, clock, true, d);
+  assert.equal(M.week(know, 22, 2).words.learned, 'Newly going well: Tell the time (harder questions).');
+});
+
+test('week: a save from before the day was kept never passes old knowledge off as new', () => {
+  const know = M.fresh(); know.facts.x6x7 = { r: '222', good: 3, on: 9 }; know.facts.x6x8 = { r: '22' }; know.facts.x6x9 = { r: '2', good: 1, on: 9 };
+  assert.deepEqual(M.week(know, 10, 3).learned, []); assert.equal(M.week(know, 10, 3).words.learned, null, 'it says nothing rather than "none"');
+  for (const b of [7, 8, 9]) answer(know, times(6, b), true, 10);
+  assert.deepEqual(M.week(know, 10, 3).learned, ['6 × 9'], 'only the one that got there today');
+  answer(know, times(6, 7), false, 11); for (const d of [12, 13]) answer(know, times(6, 7), true, d);
+  assert.deepEqual(M.week(know, 13, 3).learned, ['6 × 9']);
+});
+
+test('week: one thing to practise, the same as the title of the page, and true', () => {
+  const know = M.fresh(), words = (day) => M.week(know, day, 2).words.practise;
+  assert.deepEqual(M.week(know, 5, 2).words, { played: 'No questions in the last 7 days.', asked: null, learned: null, practise: null });
+  answer(know, times(4, 8), true, 5, { secs: 12 });
+  assert.equal(words(5), 'Worth practising: 4 × 8. Right last time, but not yet quick on two different days.');
+  answer(know, times(8, 9), false, 5); assert.equal(words(5), 'Worth practising: 8 × 9. Missed, and not yet right on a later day.');
+  for (const b of [6, 7, 11, 12]) answer(know, times(8, b), false, 5);
+  assert.equal(M.report(know, 5, 2).table, 8);
+  assert.equal(words(5), 'Worth practising: the 8 times table. Missed, and not yet right on a later day: 8 × 9, 6 × 8, 7 × 8, 8 × 11 and 1 more.');
+  const other = M.fresh(); answer(other, Q.make(Q.STATIONS[n('time')], 0), false, 5);
+  assert.equal(M.week(other, 5, 2).words.practise, 'Worth practising: Tell the time. Missed, and not yet right on a later day.');
+});
+
+test('week: many new ones are counted, and a topic the game no longer has does not stop the page', () => {
+  const know = M.fresh(); for (let b = 2; b <= 10; b++) for (const d of [1, 2]) answer(know, times(3, b), true, d);
+  know.facts['s:gone:1'] = { r: '22', good: 2, got: 2 };
+  assert.match(M.week(know, 2, 2).words.learned, /^Newly going well: (3 × \d+|2 × 3)(, (3 × \d+|2 × 3)){5} and 3 more\.$/);
+});

@@ -15,7 +15,7 @@
     const list = (n) => YEARS[n].stations.map((s) => `<li>${s.name}</li>`).join('');
     show('landing', `
       <section class="hero"><h1>Number Line</h1><p>Fast maths for Years 1 to 6. Every right answer helps to wake up a sleeping railway.</p>
-        <div class="row"><button type="button" class="go big" data-act="play">${y === null ? 'Play' : `Carry on in Year ${y + 1}`}</button><a class="plain" href="#how">How it works</a></div></section>
+        <div class="row"><button type="button" class="go big" data-act="play">${y === null || Game.many() ? 'Play' : `Carry on in Year ${y + 1}`}</button><a class="plain" href="#how">How it works</a></div></section>
       <div class="sheet">
         <section class="how" id="how"><h2>How to play</h2>
           <ol><li><b>Choose your year and a station</b>Each station on the map is a topic. Practise one, mix a few, or let the whole line come to you.</li>
@@ -33,13 +33,13 @@
         <section class="feature turn"><img src="src/img/story.jpg" width="1200" height="640" loading="lazy" alt="A lit station with flags, and a person on the platform beside the train">
           <div><h2>36 stations, 36 people</h2><p>The railway closed years ago. Wren the signaller needs a driver who can bring it back. Each person you meet says a sentence or two aloud, and you can skip them at any time.</p></div></section>
         <section class="adults"><h2>For parents and teachers</h2><dl>
-          <div><dt>No account and no adverts</dt><dd>Children do not give a name or an email address.</dd></div>
-          <div><dt>Progress stays in this browser</dt><dd>Nothing is sent anywhere. Another device or browser starts from the beginning.</dd></div>
+          <div><dt>No account and no adverts</dt><dd>Children do not give a name or an email address. Up to four can play here, each with a picture of their own.</dd></div>
+          <div><dt>Progress stays in this browser</dt><dd>Nothing is sent anywhere. You can save a copy in a file and put it back here or on another device.</dd></div>
           <div><dt>The level adjusts</dt><dd>Two quick right answers move a topic up a stage. Two mistakes move it down.</dd></div>
           <div><dt>Not sure about the clock?</dt><dd>Today's train and Practice have no timer. They give a tip after each mistake.</dd></div>
           <div><dt>Classroom friendly</dt><dd>Sound can be switched off. Everything works with a keyboard, a mouse or touch.</dd></div>
           <div><dt>Ready for the Year 4 check</dt><dd>From Year 4 the tables check has 25 questions with 6 seconds each, the same as the national one. Younger children get only the tables they have met.</dd></div></dl>
-          <div class="row"><button type="button" class="go big" data-act="play">${y === null ? 'Play' : 'Carry on'}</button><button type="button" class="plain" data-act="report">See what they know</button></div></section>
+          <div class="row"><button type="button" class="go big" data-act="play">${y === null || Game.many() ? 'Play' : 'Carry on'}</button><button type="button" class="plain" data-act="report">See what they know</button></div></section>
       </div>`);
     scene.setSpeed(38);
   }

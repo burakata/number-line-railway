@@ -3,9 +3,10 @@
   'use strict';
 
   const { fmt } = Questions;
-  const { state, body, show, scene, $, today, rich } = Game;
+  const { state, body, show, scene, $, today, rich, book, nameOf } = Game;
 
-  function report() {
+  // note: what has just happened to the players or their copies (copies.js)
+  function report(note, bad) {
     state.run = null;
     const y = state.save.year ?? 0, p = Memory.report(state.save.know, today(), y), WORDS = { new: 'Not met yet', started: 'Just started', tricky: 'Needs help', slow: 'Getting there', quick: 'Going well' };
     const mark = { new: '', tricky: '!', slow: '•', quick: '✓' }, nums = Array.from({ length: 11 }, (_, i) => i + 2);
@@ -14,7 +15,9 @@
     const title = !p.played ? 'Nothing to show yet' : p.table ? `Work on the ${p.table} times table` : p.skill ? `Work on: ${p.skill.name.toLowerCase()}` : p.home.length ? 'Nearly there' : 'Going well';
     const lead = !p.played ? 'Play for a day or two and this page fills up.' : p.table ? 'More mistakes come from it than from any other table.' : p.skill ? rich(p.skill.tip) : p.home.length ? 'All right lately. A few still need another go.' : 'No mistakes are waiting to come back.';
     body.dataset.year = y;
-    show('results', `<section class="results grown"><div class="wide"><h2 tabindex="-1" id="resultTitle">${title}</h2><p class="lead">${lead}</p></div>
+    show('results', `<section class="results grown"><div class="wide"><h2 tabindex="-1" id="resultTitle">${title}</h2><p class="lead">${lead}</p>${Game.many() ? `<p>For the player with the ${nameOf(book.now).toLowerCase()}.</p>` : ''}</div>
+      ${p.played ? Game.week(state.save.know, y) : ''}
+      ${Game.people(note, bad)}
       ${p.played ? `<div>
         ${p.home.length ? `<h3>Ask these away from the screen</h3><ul class="asks">${p.home.map((h) => `<li>${h.text}<b>${fmt(h.answer)}</b></li>`).join('')}</ul>` : ''}
         <h3>Last two weeks</h3><p>${asked} ${asked === 1 ? 'question' : 'questions'} on ${played.length} ${played.length === 1 ? 'day' : 'days'}. ${p.tomorrow ? `${p.tomorrow} due to come back tomorrow.` : ''}</p>
@@ -27,6 +30,7 @@
       <div class="row wide"><button type="button" class="go" data-act="home">Back to the game</button></div></section>`);
     scene.setPlace(y); scene.setSpeed(0);
     $('resultTitle').focus({ preventScroll: true });
+    if (note) $('copies').scrollIntoView({ block: 'start' });
   }
 
   Object.assign(Game, { report });

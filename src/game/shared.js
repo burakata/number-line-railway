@@ -8,6 +8,7 @@ window.Game = {};
   const $ = (id) => document.getElementById(id);
   const state = {
     save: null, // the child's progress (progress.js)
+    trouble: null, // why progress could not be saved, or null (progress.js)
     run: null, // the set being played (run.js)
     bonus: null, // the short game after it (bonus.js): { mode: 'coal' or 'cart', game, paused, mph, over, streak, done }
   };

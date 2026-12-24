@@ -90,6 +90,7 @@
     if (!key) return;
     const F = know.facts[key] = know.facts[key] || { r: '' };
     if (F.good === undefined) F.good = goodSoFar(F.r);
+    if (F.got === undefined && state(F) === 'quick') F.got = 0; // going well since before the day was kept
     F.r = (F.r + mark).slice(-6);
     // Different days with a good answer, with no slip in between: a quick one, or a right one where there are only buttons to tap.
     if (mark === '0' || mark === '1') { F.good = 0; delete F.on; }
@@ -100,6 +101,7 @@
       if (F.box === GAPS.length - 1 && (mark === '2' || buttons)) { delete F.box; delete F.due; } // learned
       else { F.box = Math.min(F.box + 1, GAPS.length - 1); F.due = day + GAPS[F.box]; }
     }
+    if (F.got === undefined && state(F) === 'quick') F.got = day; // the first day it was going well, for the week in words
   }
   // For saves from before days were counted: two quick answers running were enough.
   const goodSoFar = (r) => (/22$/.test(r) ? 2 : /2$/.test(r) ? 1 : 0);
@@ -187,9 +189,10 @@
     };
   }
 
+  const say = (k) => { const [a, b] = pair(k); return k[0] === 'x' ? `${a} × ${b}` : `${fmt(a * b)} ÷ ${a}`; };
+
   /* For the grown-ups' page. */
   function report(know, day, year) {
-    const say = (k) => { const [a, b] = pair(k); return k[0] === 'x' ? `${a} × ${b}` : `${fmt(a * b)} ÷ ${a}`; };
     const answer = (k) => { const [a, b] = pair(k); return k[0] === 'x' ? a * b : b; };
     const mistakes = (k) => know.facts[k].r.replace(/[^0]/g, '').length;
     const keys = Object.keys(know.facts), tricky = keys.filter((k) => state(know.facts[k]) === 'tricky').sort((a, b) => mistakes(b) - mistakes(a) || know.facts[b].due - know.facts[a].due);
@@ -211,7 +214,32 @@
     };
   }
 
-  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, related, record, due, state, topicState, createDaily, report };
+  /* The last seven days for the grown-ups' page, as numbers and as sentences. No share of right answers and no comparison
+     with other weeks: questions get harder, so a share can fall while a child learns. A sentence with nothing behind it is null.
+     learned: going well for the first time this week, and still so. An empty list says nothing: a save from before those days
+     were kept cannot tell. practise: what the title of the page would name, so the two never disagree. */
+  function week(know, day, year) {
+    const from = day - 6, inside = (d) => d >= from && d <= day, days = Object.keys(know.days).filter((d) => inside(+d)).map((d) => know.days[d]);
+    const total = (part) => days.reduce((n, d) => n + (d[part] || 0), 0), asked = total('asked'), right = total('right');
+    const played = days.filter((d) => d.asked || d.again).length, keys = Object.keys(know.facts);
+    const level = (k) => { const [, id, stage] = k.split(':'); return `${byId[id].name} (${['easier', 'middle', 'harder'][stage]} questions)`; };
+    const learned = keys.filter((k) => inside(know.facts[k].got) && state(know.facts[k]) === 'quick' && yearOf(k) < 6)
+      .sort((a, b) => know.facts[b].got - know.facts[a].got).map((k) => (isSkill(k) ? level(k) : say(k)));
+    const { table, skill, home } = report(know, day, year), missed = keys.filter((k) => !isSkill(k) && state(know.facts[k]) === 'tricky');
+    const practise = table ? { what: `the ${table} times table`, facts: missed.filter((k) => pair(k).includes(table)).map(say), missed: true }
+      : skill ? { what: skill.name, facts: [], missed: true }
+        : home.length ? { what: home[0].text, facts: [], missed: missed.some((k) => say(k) === home[0].text) } : null;
+    const some = (list, most) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : list.join(', '));
+    return { days: played, asked, right, learned, practise, words: {
+      played: played ? `Played on ${played} of the last 7 days.` : 'No questions in the last 7 days.',
+      asked: asked ? `${fmt(asked)} ${asked === 1 ? 'question' : 'questions'}, ${fmt(right)} right at the first go.` : null,
+      learned: learned.length ? `Newly going well: ${some(learned, 6)}.` : null,
+      practise: practise && `Worth practising: ${practise.what}. ${!practise.missed ? 'Right last time, but not yet quick on two different days.'
+        : `Missed, and not yet right on a later day${practise.facts.length ? `: ${some(practise.facts, 4)}` : ''}.`}`,
+    } };
+  }
+
+  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, related, record, due, state, topicState, createDaily, report, week };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Memory = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -56,9 +56,9 @@
 
 ## Sıra
 
-1. **Güvenilir temel. Yapıldı.** Hataların tümü, ölçüm kuralları, tuşlar, Git, tarayıcı testleri. İki yerel oyuncu testi, oyuncular 3. adımda gelince yazılacak.
+1. **Güvenilir temel. Yapıldı.** Hataların tümü, ölçüm kuralları, tuşlar, Git, tarayıcı testleri. İki yerel oyuncu testi 3. adımda oyuncularla birlikte yazıldı.
 2. **Yanlıştan öğrenme. Yapıldı.** Yanlışa özel açıklama, resimler, "Show me", ilişkili işlemler. Year 3 ve 4.
-3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran (yapıldı), yedekleme, oyuncular, haftalık özet (örneği onaylandı, kod bölününce bağlanır).
+3. **Herkes için eğlence.** Bonus kuralı, duraklar, teslim sahnesi, harita ve sade ana ekran (yapıldı), yedekleme, oyuncular, haftalık özet (yapıldı).
 4. **Taşlarla tren süsleme.**
 5. **Goods Yard**, yalnızca eldeli toplama ve onluk bozma. Örneği onaylandı, kuralları yazıldı. Oyunculardan sonra bağlanır. Ana ekrandaki yeri önce Burak'a gösterilir.
 
