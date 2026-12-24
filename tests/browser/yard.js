@@ -41,10 +41,10 @@ module.exports = (t) => {
     const s = await look(G); assert.equal(s.op, '+'); assert.match(await says(G), /Unload the train/);
     assert.equal(await work(G), 1); assert.match(await says(G), /The yard is tidy\. Now write the answer/);
     const digits = (n) => String(n).padStart(2, '0').split(''); assert.deepEqual(await G.page.locator('.goods .total').allInnerTexts(), digits(s.answer)); assert.deepEqual(await G.page.locator('.goods .carry').allInnerTexts(), ['1', '']);
-    await write(G, s.answer); await G.page.waitForSelector('[data-next]'); assert.match(await says(G), new RegExp(`Yes\\. ${s.a} \\+ ${s.b} = ${s.answer}\\.`));
-    assert.deepEqual(await G.saved(), { ...before, ...track(1, 1) }, 'the level is all that has changed');
+    await write(G, s.answer); await G.page.waitForSelector('[data-next]'); assert.match(await says(G), new RegExp(`Yes\\. ${s.a} \\+ ${s.b} = ${s.answer}\\. You earned 10 miles\\.`));
+    assert.deepEqual(await G.saved(), { ...before, miles: 650, ...track(1, 1) }, 'the level and the miles are all that has changed');
     await G.page.click('[data-next]'); const n = await look(G); assert.notEqual(n.text, s.text); assert.equal(n.at, 1);
-    await G.page.click('.out'); await G.page.waitForSelector('.posters'); assert.equal(await G.focus(), 'yard'); assert.match(await G.page.innerText('#shedButton'), /640 miles/);
+    await G.page.click('.out'); await G.page.waitForSelector('.posters'); assert.equal(await G.focus(), 'yard'); assert.match(await G.page.innerText('#shedButton'), /650 miles/);
   });
 
   t.test('yard: a subtraction with an exchange, by dragging', async (t) => {
@@ -75,7 +75,7 @@ module.exports = (t) => {
       await G.page.click('[data-hint]'); assert.equal(await G.page.locator('.lit').count(), 1); await G.page.click('[data-hint]');
       const [from, to] = await G.run(() => __yard().lit); assert.equal(await G.page.locator('.lit').count(), 2); await move(G, from, to);
     }
-    const s = await look(G); await write(G, s.answer); await G.page.waitForSelector('[data-next]'); assert.deepEqual((await G.saved()).yard, { level: 1, good: 0, hard: 0 });
+    const s = await look(G); await write(G, s.answer); await G.page.waitForSelector('[data-next]'); const kept = await G.saved(); assert.deepEqual(kept.yard, { level: 1, good: 0, hard: 0 }); assert.equal(kept.miles, 10, 'as many miles as without help');
     assert.doesNotMatch(await says(G), /easier|harder/i); await G.page.click('[data-next]'); assert.equal((await look(G)).level, 1);
   });
 
@@ -85,8 +85,27 @@ module.exports = (t) => {
       assert.equal(await G.page.getAttribute('.count-of', 'aria-label'), `Sum ${i} of 5`); assert.equal((await look(G)).level, i > 3 ? 1 : 0); await whole(G);
       if (i === 3) assert.match(await says(G), /Harder sums come next/); if (i < 5) await G.page.click('[data-next]');
     }
-    assert.match(await says(G), /That was 5 sums/); assert.match(await G.page.innerText('.goods .pad'), /5 more sums\s+Back to the map/); await G.page.click('.leave'); await G.page.waitForSelector('.posters');
+    assert.match(await says(G), /That was 5 sums and 50 miles\./); assert.equal((await G.saved()).miles, 50); assert.match(await G.page.innerText('.goods .pad'), /5 more sums\s+Back to the map/); await G.page.click('.leave'); await G.page.waitForSelector('.posters');
     await G.home(); assert.deepEqual((await G.saved()).yard, { level: 1, good: 2, hard: 0 }); await enter(G); const s = await look(G); assert.deepEqual([s.level, s.at], [1, 0]);
+  });
+
+  t.test('yard: a sum gives its miles once: none half way, the same with a hint and a mistake, none again from the map or a reload', async (t) => {
+    const G = await open(t, { save: { miles: 640, ...track(1) } }), miles = async () => (await G.saved()).miles, map = async () => { await G.page.click('.out'); await G.page.waitForSelector('.posters'); };
+    await enter(G); await G.page.click('[data-hint]'); await write(G, 5); await move(G, 'train0', 'yard0'); assert.equal(await miles(), 640); await map(); assert.equal(await miles(), 640); await enter(G);
+    await move(G, 'yard0', 'yard1'); await move(G, 'train1', 'yard1'); const s = await look(G); await write(G, s.answer + 1); assert.equal(await miles(), 640); await write(G, s.answer); await G.page.waitForSelector('[data-next]');
+    assert.equal(await miles(), 650); assert.equal(await G.page.textContent('#milesTotal'), '650'); for (const k of ['Escape', 'u', '1', 'h']) await G.page.keyboard.press(k); assert.equal(await miles(), 650);
+    await map(); assert.equal(await miles(), 650); await enter(G); const n = await look(G); assert.deepEqual([n.over, n.at], [false, 1]); assert.equal(await miles(), 650); await G.home(); await enter(G); assert.equal((await look(G)).over, false); assert.equal(await miles(), 650);
+  });
+
+  t.test('yard: the miles of a sum are added to what the same player has just earned in another window', async (t) => {
+    const G = await open(t, { save: { miles: 640, ...track(1) } }); await enter(G);
+    const W = await open(t, { beside: G }); await enter(W); await whole(W); await whole(G);
+    const s = await G.saved(); assert.deepEqual([s.miles, s.yard], [660, { level: 1, good: 2, hard: 0 }]);
+  });
+
+  t.test('yard: the miles of a sum can open a new train, and the yard says so once', async (t) => {
+    const G = await open(t, { save: { miles: 890, ...track(0, 2) } }); await enter(G); await whole(G); assert.match(await says(G), /New train: Bluebell\. It is waiting in the engine shed/);
+    await G.page.click('[data-next]'); await whole(G); assert.doesNotMatch(await says(G), /New train/); assert.equal((await G.saved()).miles, 910);
   });
 
   t.test('yard: a sum left half way is still there after a look at the map', async (t) => {
@@ -101,7 +120,7 @@ module.exports = (t) => {
     assert.deepEqual(await G.run(() => { const f = Save.read(Save.open(localStorage).copy().text); return [f.left, f.players[0].save.yard]; }), [0, { level: 4, good: 0, hard: 0 }]);
     await G.run(() => { const book = Save.open(localStorage); book.add('bell'); book.choose('bell'); book.store({ ...Save.fresh(), year: 2, met: true, sound: false }); book.choose('engine'); });
     await G.page.click('#driverButton'); await G.page.click('[data-drive=bell]'); await enter(G); assert.deepEqual([(await look(G)).level, (await look(G)).at], [0, 0]); await whole(G);
-    assert.deepEqual(await G.run(() => { const book = Save.open(localStorage); return ['engine', 'bell'].map((id) => book.choose(id).save.yard); }), [{ level: 4, good: 0, hard: 0 }, { level: 0, good: 1, hard: 0 }]);
+    assert.deepEqual(await G.run(() => { const book = Save.open(localStorage); return ['engine', 'bell'].map((id) => { const { yard, miles } = book.choose(id).save; return [yard, miles]; }); }), [[{ level: 4, good: 0, hard: 0 }, 650], [{ level: 0, good: 1, hard: 0 }, 10]]);
   });
 
   t.test('yard: a player removed in another window leaves the yard, so the sum is nobody else\'s', async (t) => {
@@ -151,6 +170,10 @@ module.exports = (t) => {
         for (const k of ['8', '8', '8', 'go']) $(`[data-press="${k}"]`).click(); say = 'a wrong answer'; fits();
         for (const k of [...String(__yard().y.task.answer), 'go']) $(`[data-press="${k}"]`).click(); say = 'the end'; fits();
       }
+      // The other things that can stand there at the end: a level up, the last of a visit and a new train.
+      const step = Yard.step, end = (what, at, up, miles) => { __yard().over = true; Yard.make = () => Yard.task(989, '−', 899, 0); Game.yard(); Yard.make = make; __yard().at = at; Yard.step = (was) => ({ ...was, level: +up }); Game.state.save.yard.level = 0; Game.state.save.miles = miles;
+        while (!__yard().y.tidy()) { const h = __yard().y.help(); if (h.from && h.to) __yard().y.move(h.from, h.to); } for (const k of [...'90', 'go']) $(`[data-press="${k}"]`).click(); Yard.step = step; say = what; if (!$('.says').innerText.includes(what)) note(`${what} is not said`); fits(); };
+      end('Harder sums', 0, true, 0); end('That was 5 sums and 50 miles', 4, false, 0); end('Harder sums', 4, true, 0); end('New train', 4, false, 7995); end('New train', 0, false, 7995);
       return out;
     }), []);
   });

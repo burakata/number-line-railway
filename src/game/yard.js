@@ -4,8 +4,9 @@
   'use strict';
 
   const { state, $, main, body, scene, show, store, freshen, home, book, sounds, yardArt } = Game;
+  const { fmt } = Questions;
   const { BLUE, YELLOW, load, mini } = yardArt;
-  const SUMS = 5; // in one visit
+  const SUMS = 5, MILES = 10; // in one visit, and for each finished sum, however much help it took: nobody has to hurry
 
   /* A visit stays here while the game is open, so a sum left half way is still there after a look at the map.
      y: the sum being worked (Yard.create). at: how many sums came before it. held: the pile that has been picked up. lit: places a hint
@@ -209,15 +210,15 @@
     v.typed = ''; sounds.wrong();
     say(...r.say.split(/(?<=\.) (?=The yard)/)); draw(); again(find('.sum'), 'no');
   }
-  // The level is kept after every sum, so leaving early loses nothing.
+  // The level and the miles are kept after every sum, so leaving early loses nothing.
   function finish() {
-    const { y } = v, was = state.save.yard, last = v.at + 1 >= SUMS;
+    const { y } = v, was = state.save.yard, last = v.at + 1 >= SUMS, before = state.save.miles;
     letGo(); v.over = true; v.typed = String(y.task.answer);
-    state.save.yard = Yard.step(was, y.how()); store();
+    state.save.yard = Yard.step(was, y.how()); state.save.miles += MILES; store(); $('milesTotal').textContent = fmt(state.save.miles);
     if (last) sounds.finish(); else sounds.right(v.at);
     draw(); root.querySelectorAll('.count-of i')[v.at].className = 'in';
-    const right = `Yes. ${y.task.text} = ${y.task.answer}.`, up = state.save.yard.level > was.level && 'Three in a row with no help! Harder sums come next.';
-    say(right, up || (last ? `That was ${SUMS} sums. The yard is tidy.` : `The yard has ${Yard.load([0, 1, 2].map((c) => (c < y.kinds.length ? y.bay(c) : 0)))}.`));
+    const right = `Yes. ${y.task.text} = ${y.task.answer}. ${last ? `That was ${SUMS} sums and ${SUMS * MILES} miles.` : `You earned ${MILES} miles.`}`, train = Scene.TRAINS.find((t) => t.miles > before && t.miles <= before + MILES), up = state.save.yard.level > was.level && 'Three in a row with no help! Harder sums come next.';
+    say(right, train ? `New train: ${train.name}. It is waiting in the engine shed.` : up || (last ? 'The yard is tidy.' : `The yard has ${Yard.load([0, 1, 2].map((c) => (c < y.kinds.length ? y.bay(c) : 0)))}.`));
     find('.pad').innerHTML = `<button type="button" class="enter" data-next>${last ? `${SUMS} more sums` : 'Next sum'}</button>${last ? '<button type="button" class="leave" data-act="home">Back to the map</button>' : ''}`;
     find('[data-next]').focus({ preventScroll: true });
   }
