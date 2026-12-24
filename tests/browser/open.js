@@ -18,13 +18,13 @@ before(async () => {
 after(() => browser && browser.close());
 
 // A fresh child in Year 3 on the choosing page, unless told otherwise. Any error or outside request fails the test.
-// at: another address of the game. save: null is somebody who has never been here.
-async function open(t, { at = GAME, save = {}, size = [1280, 800], flat = true, wait = 8000 } = {}) {
-  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage(), bad = [];
+// at: another address of the game. save: null is somebody who has never been here. beside: a game that is already open, for a second window of the same browser.
+async function open(t, { at = GAME, beside, save = beside ? null : {}, size = [1280, 800], flat = true, wait = 8000 } = {}) {
+  const context = beside ? beside.page.context() : await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage(), bad = [];
   page.on('pageerror', (e) => bad.push(e.message));
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(at)) bad.push('asked for ' + r.url()); });
   page.setDefaultTimeout(wait);
-  t.after(async () => { await context.close(); assert.deepEqual(bad, []); });
+  t.after(async () => { if (!beside) await context.close(); assert.deepEqual(bad, []); });
   // Saved after the page has opened, as the game does. Putting it in with an init script lost it now and then on file://.
   if (save) { await page.goto(`${at}?flat`); await page.evaluate((s) => localStorage.setItem('number-line-v1', s), JSON.stringify({ year: 2, met: true, sound: false, ...save })); }
   const G = {

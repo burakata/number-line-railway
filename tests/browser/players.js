@@ -91,6 +91,79 @@ module.exports = (t) => {
     await G.page.click('[data-change=engine]'); await fits('choosing a picture', size[1] < 600 && size[0] < 400);
   });
 
+  // A child answers the first question of today's train in one window and leaves it.
+  const oneAnswer = async (G) => { await G.play('daily'); await G.answer(); await G.phase('ask', 2); const waiting = await G.text(); await G.leave(); return waiting; };
+  const alarm = (G) => G.page.isVisible('#alarm'), boxed = (G) => G.page.isVisible('#box');
+
+  t.test('two windows: changing the sound in the old one keeps the question, the score and what has to come back', async (t) => {
+    const A = await open(t), B = await open(t, { beside: A }); await B.page.goto(`${GAME}?debug&flat`); // B waits on the front page
+    await B.run(() => window.addEventListener('storage', (e) => e.stopImmediatePropagation(), true)); // as in a window that was asleep: nothing tells it
+    await A.play('daily'); await A.answer(false); await A.next(); await A.phase('ask', 2); const waiting = await A.text(); await A.leave(); const was = await A.saved();
+    await B.page.click('#soundButton');
+    const now = await A.saved(); assert.equal(now.sound, true); assert.deepEqual({ ...now, sound: false }, was); assert.equal(now.daily.at, 1); assert.equal(Object.keys(now.know.facts).length, 1);
+    await A.home(); assert.match(await A.page.innerText('.today'), /Waiting at question 2 of 24/); await A.play('daily'); assert.equal(await A.text(), waiting);
+    assert.deepEqual([await alarm(A), await alarm(B), await boxed(B)], [false, false, false]);
+  });
+
+  t.test('two windows: one with nothing in play takes up the newer progress by itself, and plays on from there', async (t) => {
+    const A = await open(t), B = await open(t, { beside: A }), waiting = await oneAnswer(A);
+    await B.page.waitForFunction(() => /Waiting at question 2/.test(document.querySelector('.today').innerText)); // nobody touched it
+    await B.play('daily'); assert.equal(await B.text(), waiting); await B.answer(); await B.phase('ask', 3); await B.leave();
+    await A.page.waitForFunction(() => /Waiting at question 3/.test(document.querySelector('.today').innerText));
+    await A.play('practice', n('t348')); await A.set(3); await B.page.click('#shedButton'); await B.page.click('#shed [data-close]');
+    assert.deepEqual([await alarm(A), await alarm(B)], [false, false]); assert.equal((await A.saved()).daily.at, 2); assert.equal((await A.saved()).stamps.t348, 3);
+    await B.page.waitForFunction(() => document.querySelector('#milesTotal').textContent === String(Game.state.save.miles) && Game.state.save.stamps.t348 === 3);
+  });
+
+  t.test('two windows: play in both is told at once, can go into a copy, and the newer progress is taken up only when asked', async (t) => {
+    const A = await open(t, { save: { miles: 640 } }), B = await open(t, { beside: A });
+    await B.play('practice', n('t348')); await B.answer(); await B.phase('ask', 2); await oneAnswer(A); const was = await A.saved();
+    assert.equal(await boxed(B), false); await B.answer(); await B.page.waitForSelector('#box[open]');
+    assert.match(await B.page.innerText('#box'), /two windows[^]*another window[^]*not being saved/i); assert.deepEqual(await A.saved(), was, 'nothing was written over');
+    const copy = JSON.parse((await download(B, '#box [data-copy]')).text); assert.deepEqual(copy.players.map((p) => [p.picture, p.save.daily.at, Object.values(p.save.know.days)[0].asked]), [['engine', 0, 2]]);
+    await B.page.click('#box [data-close]'); for (let i = 3; i <= 10; i++) { await B.phase('ask', i); await B.answer(); } await B.results(); // the game goes on
+    assert.equal(await boxed(B), false, 'told once'); assert.equal(await alarm(B), true); assert.deepEqual(await A.saved(), was);
+    await B.page.click('[data-act=home]'); await B.page.click('#driverButton'); await B.page.click('[data-drive=engine]'); assert.equal(await boxed(B), true, 'not dropped by choosing a player');
+    await B.page.click('#box [data-newest]'); await B.page.waitForSelector('.today'); assert.match(await B.page.innerText('.today'), /Waiting at question 2 of 24/);
+    assert.deepEqual([await alarm(B), await boxed(B), await alarm(A)], [false, false, false]); await B.page.click('#soundButton'); assert.equal((await A.saved()).daily.at, 1);
+  });
+
+  t.test('two windows: two players play side by side without a word about it', async (t) => {
+    const A = await open(t, { save: { miles: 640 } }); await second(A, { year: 2, met: true, miles: 90 }); await A.home(); await A.page.click('[data-drive=engine]');
+    const B = await open(t, { beside: A }); await B.page.click('[data-drive=bell]'); await A.play('practice', n('t348')); await B.play('daily');
+    for (let i = 1; i <= 3; i++) { await A.phase('ask', i); await B.phase('ask', i); await A.answer(); await B.answer(); }
+    await A.leave(); await B.leave(); assert.deepEqual([await alarm(A), await alarm(B), await boxed(A), await boxed(B)], [false, false, false, false]);
+    assert.match(await bar(A), /^Engine, 640/); assert.match(await bar(B), /^Bell, 90/); assert.match(await B.page.innerText('.today'), /Waiting at question 4/); assert.doesNotMatch(await A.page.innerText('.today'), /Waiting/);
+  });
+
+  t.test('two windows: a copy put back, another picture and a removed player reach the window that was left open', async (t) => {
+    const A = await open(t, { save: { miles: 640 } }), B = await open(t, { beside: A }); await grownUps(A); const copy = await download(A, '.copies [data-copy]');
+    await A.page.click('[data-act=home]'); await A.play('practice', n('t348')); await A.set(3); await A.page.click('[data-act=home]'); await grownUps(A);
+    await putFile(A, copy.text); await A.page.check('input[value=replace]'); await A.page.click('[data-put]');
+    await B.page.waitForFunction(() => /640/.test(document.querySelector('#shedButton').innerText) && !Game.state.save.stamps.t348); await B.page.click('#soundButton'); assert.equal((await A.saved()).miles, 640);
+    await A.page.click('[data-change=engine]'); await A.page.click('[data-picture=whistle]'); await A.page.click('[data-settle]');
+    await B.page.waitForFunction(() => /Whistle/.test(document.querySelector('#driverButton').innerText)); await B.page.waitForSelector('.today');
+    await A.run((save) => { const book = Save.open(localStorage); book.add('bell'); book.choose('bell'); book.store({ ...Save.fresh(), ...save }); }, { sound: false, year: 2, met: true, miles: 90 }); await A.home(); await A.page.click('[data-drive=bell]'); await grownUps(A);
+    await A.page.click('[data-remove=whistle]'); await A.page.fill('#typed', 'whistle'); await A.page.click('[data-drop]');
+    await B.page.waitForFunction(() => /^Bell/.test(document.querySelector('#driverButton').innerText.trim())); assert.equal(await alarm(B), false); assert.equal(await bar(B), 'Bell, 90 miles, Sound off');
+  });
+
+  t.test('two windows: a player removed in the middle of a game can still go into a copy', async (t) => {
+    const A = await open(t, { save: { miles: 640 } }); await second(A, { year: 2, met: true, miles: 90 }); await A.home(); await A.page.click('[data-drive=bell]');
+    const B = await open(t, { beside: A }); await B.page.click('[data-drive=engine]'); await B.play('practice', n('t348')); await B.answer(); await B.phase('ask', 2);
+    await grownUps(A); await A.page.click('[data-remove=engine]'); await A.page.fill('#typed', 'engine'); await A.page.click('[data-drop]');
+    await B.answer(); await B.page.waitForSelector('#box[open]'); assert.match(await B.page.innerText('#box'), /removed/);
+    const copy = JSON.parse((await download(B, '#box [data-copy]')).text); assert.deepEqual(copy.players.map((p) => [p.picture, p.save.miles]), [['engine', 640]]);
+    await B.page.click('#box [data-newest]'); await B.page.waitForSelector('.today'); assert.equal(await bar(B), 'Bell, 90 miles, Sound off'); assert.deepEqual((await players(B)).map((p) => p.miles), [90]);
+  });
+
+  for (const size of SIZES) t.test(`the message about two windows fits on a ${size.join(' by ')} screen`, async (t) => {
+    const G = await open(t, { size, save: { miles: 640 } }); await G.play('practice', n('t348'));
+    await G.run(() => { const s = JSON.parse(localStorage.getItem('number-line-v1')); s.miles = 700; localStorage.setItem('number-line-v1', JSON.stringify(s)); }); await G.answer(); await G.page.waitForSelector('#box[open]');
+    const [over, small] = await G.run(() => { const d = document.querySelector('#box'), r = d.getBoundingClientRect(); return [[d.scrollHeight - d.clientHeight, d.scrollWidth - d.clientWidth, -r.left, r.right - innerWidth, -r.top, r.bottom - innerHeight].filter((x) => x > 0.5), [...d.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.innerText)]; });
+    assert.deepEqual([over, small], [[], []]);
+  });
+
   t.test('saving fails: the game goes on, says so, and a copy holds what could not be kept', async (t) => {
     const G = await open(t, { save: { miles: 640 } });
     await G.run(() => { const put = Storage.prototype.setItem; window.room = () => { Storage.prototype.setItem = put; }; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });

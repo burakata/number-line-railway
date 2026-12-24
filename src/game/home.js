@@ -6,7 +6,7 @@
   const { LINES, STOPS } = Story;
   const {
     state, upper, body, portrait, $, scene, show, main, dailyAt, hereOf, today, dailyDone, picked, isOpen,
-    store, openOn, note, rich, picture, cargo, MODES,
+    store, freshen, openOn, note, rich, picture, cargo, MODES,
   } = Game;
 
   function dailyButton() {
@@ -33,6 +33,7 @@
 
   function home(focus) { // focus: the button to come back to
     state.run = null;
+    if ((freshen() || {}).gone) return Game.play(); // removed in another window
     $('milesTotal').textContent = fmt(state.save.miles);
     if (state.save.year === null) {
       scene.setPlace(2); scene.setPower(0.3); scene.atPlatform('Number Line', false, 'wren');

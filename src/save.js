@@ -19,7 +19,8 @@
   const SAY = {
     full: 'There is no room left to save progress in this browser. What was saved before is still there, but nothing new is being kept.',
     blocked: 'This browser is not letting the game save. It may be a private window, or saving may be turned off for this site.',
-    gone: 'This player was removed in another window, so there is nowhere to save.',
+    gone: 'This player was removed, or given another picture, in another window. There is nowhere to save.',
+    both: 'This player has also played in another window, and that is newer.',
     picture: 'Another player already has this picture.', many: `There is room for ${MOST} players.`,
     only: 'The only player cannot be removed.', sure: 'Nothing was removed. The word does not match.',
     empty: 'This file is empty.', big: 'This file is too big to be a copy from Number Line.', other: 'This file is not a copy from Number Line.',
@@ -33,6 +34,11 @@
   const parse = (text) => { try { const v = JSON.parse(text); return isMap(v) ? v : null; } catch { return null; } };
   const fresh = () => ({ year: null, here: {}, open: {}, met: false, stamps: {}, miles: 0, train: 'pip', best: {}, pick: {}, pace: 5, sound: true,
     know: Memory.fresh(), daily: { day: 0, at: 0, right: 0 }, gems: {} }); // gems: { ruby: { n: how many, bright: found shining } }
+
+  // Choices, not progress: one of these alone can be written into a save that has moved on in another window.
+  const CHOICES = new Set(['year', 'met', 'train', 'pick', 'sound']);
+  const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  const only = (s, keys) => Object.fromEntries(keys.filter((k) => s[k] !== undefined).map((k) => [k, s[k]]));
 
   // Saves from before stations could be opened hold how far each line was reached.
   function opened(raw) {
@@ -176,7 +182,7 @@
   /* ---------- The players in this browser ---------- */
   // give: the storage, or a function that gives it, because a browser may refuse even to hand it over.
   function open(give) {
-    let box = null, me;
+    let box = null, me, seen = null; // seen: the words under this player's key when this window last read or wrote them
     try { box = typeof give === 'function' ? give() : give; } catch { /* every read finds nothing and every write says blocked */ }
     const get = (k) => { try { return box.getItem(k); } catch { return null; } };
     const put = (k, text) => { if (text === null) box.removeItem(k); else box.setItem(k, text); };
@@ -214,7 +220,14 @@
     const text = (id, at) => get(keyOf(id, at));
     const saveOf = (id, at) => { const raw = parse(text(id, at)); return raw ? mend(raw) : fresh(); };
     const taken = (id, at) => (!PICTURES.some((p) => p.id === id) || at.ids.includes(id) ? no('picture') : null);
-    me = look().now;
+    const know = (at) => { seen = text(me, at); };
+    // Who is here. A player who was given another picture in another window is followed there, as long as nothing has been played since.
+    function find() {
+      const at = look(), mine = parse(seen);
+      if (!at.ids.includes(me) && mine && !sum(mend(mine)).blank) me = at.ids.find((id) => text(id, at) === seen) || me;
+      return { at, gone: !at.ids.includes(me) && get(WHO) !== null };
+    }
+    me = look().now; know(look());
 
     return {
       get now() { return me; },
@@ -224,12 +237,33 @@
       },
       free() { const { ids } = look(); return PICTURES.filter((p) => !ids.includes(p.id)); },
       // damaged: there is something here that cannot be read, so this is a new start.
-      load() { const at = look(), raw = text(me, at); return { save: saveOf(me, at), damaged: raw !== null && !parse(raw) }; },
-      // Says whether it worked. If it did not, the last good save is still there.
+      load() { const at = look(); know(at); return { save: saveOf(me, at), damaged: seen !== null && !parse(seen) }; },
+      /* For a window with nothing in play: the save as another window has left it, or null when there is nothing new.
+         gone: this player is no longer here, so it is the save of another one. */
+      newer() {
+        const was = me, { at, gone } = find();
+        if (gone) me = at.now;
+        else if (me === was && (text(me, at) === seen || !parse(text(me, at)))) return null;
+        know(at);
+        return { save: saveOf(me, at), gone };
+      },
+      /* Says whether it worked. If it did not, the last good save is still there.
+         Another window may have saved this player since this one last did. Then progress is written only if just one of the two has made any:
+         newer: only a choice was made here, and it is now in the newer save. This window still has the older one, until newer() or load().
+         take: the choices made in the other window, for the save here.
+         why 'both': there is progress on both sides. Nothing is written, now or later, until somebody has chosen. */
       store(save) {
-        const at = look();
-        if (!at.ids.includes(me) && get(WHO) !== null) return no('gone');
-        return commit([[keyOf(me, at), JSON.stringify(save)]]);
+        const { at, gone } = find(), key = keyOf(me, at), there = parse(get(key));
+        if (gone) return no('gone');
+        const write = (s, more) => { const did = commit([[key, JSON.stringify(s)]]); return did.ok ? { ...did, ...more } : did; };
+        const mineNow = (s, more) => { const did = write(s, more); if (did.ok) know(at); return did; };
+        if (!there || get(key) === seen) return mineNow(save);
+        const base = mend(parse(seen) || {}), other = mend(there), here = differ(base, save), away = differ(base, other);
+        const played = (keys) => keys.some((k) => !CHOICES.has(k));
+        if (played(here) && played(away)) return no('both');
+        if (played(away)) return write({ ...other, ...only(save, here) }, { newer: true });
+        const take = only(other, away.filter((k) => !here.includes(k)));
+        return mineNow({ ...save, ...take }, Object.keys(take).length ? { take } : {});
       },
       // The new player is chosen with choose().
       add(picture) {
@@ -240,7 +274,7 @@
       choose(picture) {
         const at = look();
         if (!at.ids.includes(picture)) return no('gone');
-        me = picture;
+        me = picture; know(at);
         const kept = at.now === picture ? { ok: true } : commit([who(at.first, picture)]);
         return { ok: true, kept, save: saveOf(picture, at) };
       },
