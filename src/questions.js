@@ -76,12 +76,13 @@
     const a = pick(r, tables), b = int(r, lo, 12);
     return r() < 0.5 ? q(t`${a} × ${b} = □`, a * b, timesTip(a, b)) : q(t`${b} × ${a} = □`, a * b, timesTip(a, b));
   };
+  const HARD = [3, 4, 5, 6, 7, 8, 9, 11, 12]; // how many times, at the last stage of a table topic: 2 and 10 times are asked at the first two
   const missing = (r, tables) => {
-    const a = pick(r, tables), b = int(r, 2, 12);
+    const a = pick(r, tables), b = pick(r, HARD);
     return r() < 0.5 ? q(t`□ × ${a} = ${a * b}`, b, groupsTip(a * b, a)) : q(t`${a} × □ = ${a * b}`, b, groupsTip(a * b, a));
   };
-  const divide = (r, tables) => {
-    const a = pick(r, tables), b = int(r, 2, 12);
+  const divide = (r, tables, hard) => {
+    const a = pick(r, tables), b = hard ? pick(r, HARD) : int(r, 2, 12);
     return q(t`${a * b} ÷ ${a} = □`, b, divideTip(a * b, a));
   };
   // For the hardest questions of a topic: 30 ÷ 10 or 57 − 20 would be as easy as the ones before.
@@ -210,7 +211,7 @@
       { id: 'd348', name: 'Divide by 3, 4 and 8', pace: 5, tip: 'Turn it round: 24 ÷ 8 is the same as 8 × what = 24.',
         gen(r, s) {
           if (s < 2) return divide(r, s ? [4, 8] : [3, 4]);
-          const a = pick(r, [3, 4, 8]), b = int(r, 2, 12);
+          const a = pick(r, [3, 4, 8]), b = pick(r, HARD);
           return q(t`${a * b} ÷ □ = ${b}`, a, `How many ${b}s make ${a * b}? ${groupsTip(a * b, b)}`);
         } },
       { id: 'bonds100', name: 'Make 100', pace: 6, tip: 'Go up to the next ten or hundred first, then count on.',
@@ -256,7 +257,7 @@
       { id: 't1112', name: '11 and 12 times tables', pace: 5, tip: '12 times is 10 times plus 2 times.',
         gen(r, s) { return s === 2 ? missing(r, [7, 8, 11, 12]) : times(r, [s ? 12 : 11]); } },
       { id: 'd12', name: 'Division facts', pace: 5, tip: 'Turn it round: 56 ÷ 7 is the same as 7 × what = 56.',
-        gen(r, s) { return divide(r, [[6, 9], [6, 7, 8, 9], [7, 8, 9, 11, 12]][s]); } },
+        gen(r, s) { return divide(r, [[6, 9], [6, 7, 8, 9], [7, 8, 9, 11, 12]][s], s === 2); } },
       { id: 'round', name: 'Rounding', pace: 7, tip: 'Look at the digit to the right. 5 or more rounds up.',
         gen(r, s) {
           const to = [10, 100, 1000][s];

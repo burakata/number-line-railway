@@ -136,7 +136,7 @@ Aynı incelemedeki üç oyun önerisi:
 
 - Kaya artık sorusunu göstermez. Taşı, adı ve zorluğu (bir, iki ya da üç kazma) görünür. Soru kaya seçilince gelir.
 - Daha önce yanlış yapılan bir soru çatlak kayada bekler, aynı anda en çok bir tane. Düzeltilince taş parlak çıkar. Yanlış cevap bir şey götürmez.
-- Büyük kaya her zaman konunun en zor sorusunu sorar. İki konuda (Three-digit numbers, Make 100) sıra yanlıştı, yedi konuda en zor sorular arasına kolay olanlar karışıyordu. Aşamalar öteki oyunlarda da kullanılır, orada da değişti. Kayıtlı ilerleme geçerli kalır.
+- Büyük kaya her zaman konunun en zor sorusunu sorar. İki konuda (Three-digit numbers, Make 100) sıra yanlıştı, yedi konuda en zor sorular arasına kolay olanlar karışıyordu, Year 3 ve 4'ün beş tablo konusunda da 2 ve 10 katları (□ × 7 = 14). Aşamalar öteki oyunlarda da kullanılır, orada da değişti. Kayıtlı ilerleme geçerli kalır.
 - Madendeki süre hâlâ hız sayılmaz.
 
 **Nerede.** [gems.js](../src/gems.js) kurallar, [memory.js](../src/memory.js) `missed`, [questions.js](../src/questions.js) aşamalar, [game/board.js](../src/game/board.js) kart, [scene3d/mine.js](../src/scene3d/mine.js) çatlaklar.

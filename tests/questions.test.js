@@ -232,6 +232,17 @@ test('stages: what a topic asks last is never as easy as what it asks before', (
   assert.equal(units.size, 6, 'the first stage has ones, tens and hundreds, to add and to take away');
 });
 
+test('stages: the last one of a table topic leaves out 2 and 10 times, the first two keep them', () => {
+  const seen = {}; // the other number, for each topic and stage: 2 in □ × 7 = 14
+  const TABLES = { t348: [3, 4, 8], d348: [3, 4, 8], t679: [6, 7, 9], t1112: [7, 8, 11, 12], d12: [6, 7, 8, 9, 11, 12] };
+  each((q, s, stage) => {
+    if (!TABLES[s.id]) return; const three = q.full.match(/\d+/g).map(Number), [a, b] = three.sort((x, y) => x - y); // the biggest is the product
+    if (stage === 2) for (const n of [a, b]) assert.ok(![1, 2, 10].includes(n), q.full);
+    for (const [n, other] of [[a, b], [b, a]]) if (TABLES[s.id].includes(n)) (seen[s.id + stage] = seen[s.id + stage] || new Set()).add(other);
+  });
+  for (const id of Object.keys(TABLES)) for (const stage of [0, 1, 2]) assert.deepEqual([...seen[id + stage]].sort((x, y) => x - y), stage < 2 ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [3, 4, 5, 6, 7, 8, 9, 11, 12], `${id}, stage ${stage}`);
+});
+
 test('tips: always there, short, true, and never the answer itself', () => {
   let sums = 0;
   each((q, s) => {

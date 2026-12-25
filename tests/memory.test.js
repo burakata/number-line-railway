@@ -266,6 +266,15 @@ test('old mistakes for a visit to the mine: due today, from its own stations, as
   answer(know, times(8, 7), true, 9); assert.deepEqual(at('t679'), [], 'put right, it waits for its next day');
 });
 
+test('an easy table fact that was missed still comes back, in the mine and in today\'s train', () => {
+  const easy = [['7 × 2 = □', 14, 't679', 'x2x7'], ['14 ÷ 7 = □', 2, 'd12', 'd14/7'], ['120 ÷ 12 = □', 10, 'd12', 'd120/12'], ['□ × 8 = 80', 10, 't348', 'd80/8']];
+  for (const [text, right, id, key] of easy) {
+    const know = M.fresh(); answer(know, { text, answer: right, station: n(id), stage: 2 }, false, 5);
+    assert.deepEqual(M.missed(know, 6, [n(id)]).map(M.keyOf), [key], text);
+    assert.equal(M.keyOf(daily(know, 6, { year: 3 }).next()), key, text);
+  }
+});
+
 test('related: the same three numbers in another form, true, and filed under a Year 3 or 4 topic', () => {
   const r = rng(3), seen = new Set();
   for (const s of Q.STATIONS) for (let i = 0; i < 300; i++) {
