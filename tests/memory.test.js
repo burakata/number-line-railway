@@ -256,6 +256,25 @@ test("today's train: put away at any point and taken out again, it goes on exact
 /* The same numbers asked another way, once a missed question has been put right */
 const form = (q) => (q.text.includes('÷') ? 'divide' : /^□|× □/.test(q.text) ? 'missing' : 'times');
 
+test('old mistakes for a visit to the mine: due today, from its own stations, asked under the station that is visited', () => {
+  const know = M.fresh(), miss = (q, day) => answer(know, q, false, day), clock = Q.make(Q.STATIONS[n('time')], 2);
+  miss(times(7, 8), 8); miss(clock, 6); miss(times(12, 4), 7); miss(times(3, 4), 9);
+  const at = (...ids) => M.missed(know, 9, ids.map(n)).map((q) => [M.keyOf(q), Q.STATIONS[q.station].id]);
+  assert.deepEqual(at('t348', 'time'), [['s:time:2', 'time'], ['x4x12', 't348'], ['x7x8', 't348']], 'longest waiting first, and not the one from today');
+  assert.deepEqual(at('t679', 't1112', 'd12'), [['x4x12', 't1112'], ['x7x8', 't679']], 'times before division, and the right table');
+  assert.deepEqual(at('t679'), [['x7x8', 't679']]); assert.deepEqual(at('round', 'frac3'), []); assert.deepEqual(at('d12'), [['x4x12', 'd12'], ['x7x8', 'd12']]);
+  answer(know, times(8, 7), true, 9); assert.deepEqual(at('t679'), [], 'put right, it waits for its next day');
+});
+
+test('an easy table fact that was missed still comes back, in the mine and in today\'s train', () => {
+  const easy = [['7 × 2 = □', 14, 't679', 'x2x7'], ['14 ÷ 7 = □', 2, 'd12', 'd14/7'], ['120 ÷ 12 = □', 10, 'd12', 'd120/12'], ['□ × 8 = 80', 10, 't348', 'd80/8']];
+  for (const [text, right, id, key] of easy) {
+    const know = M.fresh(); answer(know, { text, answer: right, station: n(id), stage: 2 }, false, 5);
+    assert.deepEqual(M.missed(know, 6, [n(id)]).map(M.keyOf), [key], text);
+    assert.equal(M.keyOf(daily(know, 6, { year: 3 }).next()), key, text);
+  }
+});
+
 test('related: the same three numbers in another form, true, and filed under a Year 3 or 4 topic', () => {
   const r = rng(3), seen = new Set();
   for (const s of Q.STATIONS) for (let i = 0; i < 300; i++) {

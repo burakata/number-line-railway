@@ -48,7 +48,7 @@ body[data-view="play"] { height: 100vh; height: 100svh; }
   grid-template-columns: minmax(0, 1fr) 380px; gap: 12px 28px; align-items: stretch;
 }
 .where { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-weight: 700; min-height: 30px; color: #fff; }
-.where b { background: var(--line); color: #fff; font: 400 18px/1 var(--display); padding: 7px 12px 6px; border-radius: 8px; }
+.where b { white-space: nowrap; background: var(--line); color: #fff; font: 400 18px/1 var(--display); padding: 7px 12px 6px; border-radius: 8px; }
 .where ol { list-style: none; padding: 0; display: flex; gap: 5px; }
 .where li { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; }
 .where li.on { background: var(--yellow); }

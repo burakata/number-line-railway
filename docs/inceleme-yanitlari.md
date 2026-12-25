@@ -43,7 +43,7 @@ Raporun oyun önerileri (yazılı toplam dolmadan önce tahmin sormak, beşinci 
 | 2. Rozet dokunuşu alıyor | Yapıldı | Netlify rozeti site ayarından kapatıldı. Kod değişmedi | Netlify ayarı | Otomatik testi yok. Canlı sayfada altı ekran boyutunda betikle ölçüldü |
 | 3. Show me başka bir işlem anlatıyor | Yapıldı | Yanlıştan sonra aynı tür soru, başka sayılarla anlatılır. Haritadan açılan genel örnek aynı kaldı | [PR 14](https://github.com/burakata/number-line-railway/pull/14), [explain.js](../src/explain.js), [show-me.js](../src/game/show-me.js) | [mistakes.js](../tests/browser/mistakes.js) "Show me stays with the kind of question that was missed", [explain.test.js](../tests/explain.test.js) |
 | 4. "Going well" hangi günleri sayıyor | Yapıldı | Konu yalnızca başarılı günleri sayar: ilk denemede hızlı doğru olan iki gün, hız bilinmiyorsa doğru olan üç gün | [PR 15](https://github.com/burakata/number-line-railway/pull/15), [memory.js](../src/memory.js), [15. karar](decisions/active.md) | [memory.test.js](../tests/memory.test.js) içinde "topics" ile başlayanlar |
-| 5. Görsel sorular ekran okuyucuya kapalı | Kısmen | Saat, sayı doğrusu ve noktalar cevabı söylemeden sözcüklerle anlatılır. Kayalardaki işlemler de okunur. **Eksik:** gerçek bir ekran okuyucuyla denenmedi | [PR 16](https://github.com/burakata/number-line-railway/pull/16), [draw.js](../src/game/draw.js) | [draw.test.js](../tests/draw.test.js), [play.js](../tests/browser/play.js) "rocks: sums are read out in whole words" |
+| 5. Görsel sorular ekran okuyucuya kapalı | Kısmen | Saat, sayı doğrusu ve noktalar cevabı söylemeden sözcüklerle anlatılır. Kaya seçilince işlemi de okunur. **Eksik:** gerçek bir ekran okuyucuyla denenmedi | [PR 16](https://github.com/burakata/number-line-railway/pull/16), [draw.js](../src/game/draw.js) | [draw.test.js](../tests/draw.test.js), [play.js](../tests/browser/play.js) "rocks: sums are read out in whole words" |
 
 Aynı incelemedeki üç oyun önerisi:
 
@@ -62,7 +62,7 @@ Aynı incelemedeki üç oyun önerisi:
 | 1. Soruya uymayan ipucu | Yapıldı | Her soru kendi ipucunu üretir. Year 3 ve 4'te yanlış, sorunun kendi sayılarıyla ve çoğu kez bir resimle açıklanır | [questions.test.js](../tests/questions.test.js) "tips", [explain.test.js](../tests/explain.test.js) "after a mistake" |
 | 2. Günlük trenden çıkınca yanlışlar kayboluyor | Yapıldı | Tren aynı soruda, aynı sayıyla ve bekleyen tekrarlarla sürer | [today.js](../tests/browser/today.js) |
 | 3. Maden gerçek hızı ölçmüyor | Yapıldı | Madendeki süre hız sayılmaz. Parlak taş üç doğru üst üste ya da düzeltilen bir yanlış için çıkar | [mine.js](../tests/browser/mine.js), [gems.test.js](../tests/gems.test.js) |
-| 4. Saat sorularında üç kaya aynı | Yapıldı | Saat, para, nokta ve sayı doğrusu kayanın üstünde görünür | [play.js](../tests/browser/play.js) "clock: shown on each rock" |
+| 4. Saat sorularında üç kaya aynı | Yapıldı | Saat, para, nokta ve sayı doğrusu kayanın üstünde görünüyor. Yayında olmayan yeni sürümde kaya taşını ve zorluğunu gösterir, soru seçince gelir ([bölümü](#madende-önce-taş-sonra-soru)) | [mine.js](../tests/browser/mine.js) "a rock tells its stone", [play.js](../tests/browser/play.js) "clock: read out once" |
 | 5. Küçük ekranda Go görünmüyor | Yapıldı | Bütün cevap tuşları yedi ekran boyutunda sığar, en küçüğü 568 × 320 ve 320 × 568 | [play.js](../tests/browser/play.js) "every answer key fits" |
 | Düğmeli cevap hızlı bilgi sayılıyor | Yapıldı | Saat artık elle yazılır. Dört seçenekten seçilen cevap hız kanıtı değildir | [memory.test.js](../tests/memory.test.js) |
 
@@ -129,6 +129,19 @@ Aynı incelemedeki üç oyun önerisi:
 **Denetleyen testler.** [yard.test.js](../tests/yard.test.js) kurallar, [tests/browser/yard.js](../tests/browser/yard.js) dokunma, sürükleme, klavye, mil, seviye, oyuncular ve ekrana sığma, [save.test.js](../tests/save.test.js) kayıt.
 
 **Açık sorular.** Yazılı işlemin alt satırı da kendiliğinden doluyor: çocuk düşünmeden oradan mı kopyalıyor? 320 × 568 ekranda her şey sığıyor ama yazılar küçük. Beş işlemlik ziyaret denenmiş bir sayı değil.
+
+## Madende önce taş, sonra soru
+
+25 Aralık'ta yapıldı, **henüz yayında değil**. Onaylanan biçimi [14. kararda](decisions/active.md).
+
+- Kaya artık sorusunu göstermez. Taşı, adı ve zorluğu (bir, iki ya da üç kazma) görünür. Soru kaya seçilince gelir.
+- Daha önce yanlış yapılan bir soru çatlak kayada bekler, aynı anda en çok bir tane. Düzeltilince taş parlak çıkar. Yanlış cevap bir şey götürmez.
+- Büyük kaya her zaman konunun en zor sorusunu sorar. İki konuda (Three-digit numbers, Make 100) sıra yanlıştı, yedi konuda en zor sorular arasına kolay olanlar karışıyordu, Year 3 ve 4'ün beş tablo konusunda da 2 ve 10 katları (□ × 7 = 14). Aşamalar öteki oyunlarda da kullanılır, orada da değişti. Kayıtlı ilerleme geçerli kalır.
+- Madendeki süre hâlâ hız sayılmaz.
+
+**Nerede.** [gems.js](../src/gems.js) kurallar, [memory.js](../src/memory.js) `missed`, [questions.js](../src/questions.js) aşamalar, [game/board.js](../src/game/board.js) kart, [scene3d/mine.js](../src/scene3d/mine.js) çatlaklar.
+
+**Denetleyen testler.** [gems.test.js](../tests/gems.test.js), [memory.test.js](../tests/memory.test.js) "old mistakes for a visit", [questions.test.js](../tests/questions.test.js) "stages", [tests/browser/mine.js](../tests/browser/mine.js).
 
 ## Kanıt
 

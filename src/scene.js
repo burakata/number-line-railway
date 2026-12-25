@@ -230,7 +230,7 @@
       const spot = (i) => cx + (i - 1) * Math.min(W * 0.3, 130);
       if (M.mode === 'gems' && M.shown) { const [gem, have] = M.shown; if (have === null) rock(cx, 120, 62, gem.colour); else jewel(c, gem, cx, 116, 74, M.spin, have); }
       if (M.mode === 'mine') {
-        (M.list || []).forEach((v, i) => { const r = [24, 33, 43][i], on = M.at === i; if (!(on && M.out !== undefined && M.out !== null)) rock(spot(i) + (on && M.shake > 0 ? Math.sin(S.time * 70) * 3 : 0), floor - r * 0.85, r, v.gem.colour); if (on) { c.strokeStyle = '#FFD21F'; c.lineWidth = 3; c.beginPath(); c.arc(spot(i), floor - r * 0.85, r + 7, 0, 7); c.stroke(); } });
+        (M.list || []).forEach((v, i) => { const r = [24, 33, 43][i], on = M.at === i; if (!(on && M.out !== undefined && M.out !== null)) rock(spot(i) + (on && M.shake > 0 ? Math.sin(S.time * 70) * 3 : 0), floor - r * 0.85, r, v.gem.colour, v.cracked); if (on) { c.strokeStyle = '#FFD21F'; c.lineWidth = 3; c.beginPath(); c.arc(spot(i), floor - r * 0.85, r + 7, 0, 7); c.stroke(); } });
         M.shake = Math.max(0, M.shake - dt);
         if (M.out) { M.t = Math.min(1, M.t + dt * 3); jewel(c, M.out, spot(M.at), 150 - M.t * 60, 24 + M.t * 26, S.time * 2, M.bright); }
       }
@@ -240,9 +240,14 @@
         const x = cx + G.x * k + (calm.matches ? 0 : Math.sin(G.bump * 45) * G.bump * 6); c.fillStyle = '#8D5F38'; c.beginPath(); c.moveTo(x - 28, floor - 34); c.lineTo(x + 28, floor - 34); c.lineTo(x + 21, floor - 11); c.lineTo(x - 21, floor - 11); c.fill();
         c.fillStyle = '#B9C1CF'; c.fillRect(x - 30, floor - 36, 60, 4); for (const d of [-13, 13]) wheel(c, x + d, 6, G.x * k, '#B9C1CF'); c.fillStyle = '#FFF'; c.font = '700 13px "Lato", sans-serif'; c.textAlign = 'center'; c.fillText(G.stones, x, floor - 17); c.textAlign = 'left';
       }
-      function rock(x, y, r, colour) {
+      function rock(x, y, r, colour, cracked) {
         c.fillStyle = '#8A8090'; c.beginPath(); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283, q = r * (0.86 + 0.2 * hash(i + r)); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill();
         if (colour) { c.fillStyle = colour; for (let i = 0; i < 6; i++) { const a = hash(i + r) * 6.28, q = r * 0.65 * hash(i * 3 + r); c.save(); c.translate(x + Math.cos(a) * q, y + Math.sin(a) * q); c.rotate(0.785); c.fillRect(-3, -3, 6, 6); c.restore(); } }
+        if (cracked) for (const [ink, thick] of [['rgba(255,181,46,.45)', 9], ['#3A1E10', 5], ['#FFE08A', 2]]) { // an old mistake waits in it: its cracks glow
+          c.strokeStyle = ink; c.lineWidth = thick; c.lineJoin = 'round'; c.beginPath();
+          for (const line of [[-0.1, -0.85, 0.1, -0.45, -0.15, -0.1, 0.1, 0.25, -0.05, 0.8], [0.1, -0.45, 0.45, -0.3, 0.7, 0.05], [-0.15, -0.1, -0.5, 0.05, -0.72, 0.35], [0.1, 0.25, 0.4, 0.42, 0.5, 0.7]]) for (let i = 0; i < line.length; i += 2) c[i ? 'lineTo' : 'moveTo'](x + line[i] * r, y + line[i + 1] * r);
+          c.stroke();
+        }
       }
     }
 
