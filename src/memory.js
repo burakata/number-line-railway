@@ -72,7 +72,7 @@
   }
 
   /* Take note of one answer. sure: false when the time taken says nothing about the maths: it was
-     picked from four, or it could be read before the clock started (the rocks in the mine).
+     picked from four, or it was in the mine.
      Results are kept as digits, oldest first: 3 right but the speed is unknown, 2 quick, 1 right but slow, 0 wrong. */
   function record(know, { question, ok, secs, pace, day, sure = true }) {
     const D = know.days[day] = know.days[day] || { asked: 0, right: 0 };
@@ -112,6 +112,17 @@
   const due = (know, day, year = 5) => Object.keys(know.facts)
     .filter((k) => know.facts[k].due <= day && yearOf(k) <= year)
     .sort((a, b) => know.facts[a].due - know.facts[b].due || know.facts[a].box - know.facts[b].box);
+
+  /* Old mistakes due by this day that belong to these stations (numbers), as questions. A table fact is at home wherever one of its
+     tables is asked: 7 × 8 in the 8 times table and in the 7 times table. It then counts for the station that is visited. */
+  const HOMES = { t2510: [2, 5, 10], t348: [3, 4, 8], d348: [3, 4, 8], t679: [6, 7, 9], t1112: [11, 12], d12: [6, 7, 9, 11, 12] };
+  function missed(know, day, stations, r = Math.random) {
+    return due(know, day).flatMap((key) => {
+      const q = ask(key, r), fits = isSkill(key) ? [] : stations.filter((n) => (HOMES[STATIONS[n].id] || []).some((x) => pair(key).includes(x)));
+      const at = stations.includes(q.station) ? q.station : fits.find((n) => STATIONS[n].id[0] === (key[0] === 'd' ? 'd' : 't')) ?? fits[0];
+      return at === undefined ? [] : [{ ...q, station: at }];
+    });
+  }
 
   // new, tricky (missed and not yet right on a later day), quick (good on two different days, three if it is
   // only ever tapped, because taps can be lucky) or, in between, slow
@@ -248,7 +259,7 @@
     } };
   }
 
-  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, related, record, due, state, topicState, createDaily, report, week };
+  const api = { GAPS, LENGTH, LEG, fresh, dayOf, keyOf, yearOf, ask, related, record, due, missed, state, topicState, createDaily, report, week };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Memory = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -256,6 +256,16 @@ test("today's train: put away at any point and taken out again, it goes on exact
 /* The same numbers asked another way, once a missed question has been put right */
 const form = (q) => (q.text.includes('÷') ? 'divide' : /^□|× □/.test(q.text) ? 'missing' : 'times');
 
+test('old mistakes for a visit to the mine: due today, from its own stations, asked under the station that is visited', () => {
+  const know = M.fresh(), miss = (q, day) => answer(know, q, false, day), clock = Q.make(Q.STATIONS[n('time')], 2);
+  miss(times(7, 8), 8); miss(clock, 6); miss(times(12, 4), 7); miss(times(3, 4), 9);
+  const at = (...ids) => M.missed(know, 9, ids.map(n)).map((q) => [M.keyOf(q), Q.STATIONS[q.station].id]);
+  assert.deepEqual(at('t348', 'time'), [['s:time:2', 'time'], ['x4x12', 't348'], ['x7x8', 't348']], 'longest waiting first, and not the one from today');
+  assert.deepEqual(at('t679', 't1112', 'd12'), [['x4x12', 't1112'], ['x7x8', 't679']], 'times before division, and the right table');
+  assert.deepEqual(at('t679'), [['x7x8', 't679']]); assert.deepEqual(at('round', 'frac3'), []); assert.deepEqual(at('d12'), [['x4x12', 'd12'], ['x7x8', 'd12']]);
+  answer(know, times(8, 7), true, 9); assert.deepEqual(at('t679'), [], 'put right, it waits for its next day');
+});
+
 test('related: the same three numbers in another form, true, and filed under a Year 3 or 4 topic', () => {
   const r = rng(3), seen = new Set();
   for (const s of Q.STATIONS) for (let i = 0; i < 300; i++) {

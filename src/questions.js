@@ -84,6 +84,8 @@
     const a = pick(r, tables), b = int(r, 2, 12);
     return q(t`${a * b} ÷ ${a} = □`, b, divideTip(a * b, a));
   };
+  // For the hardest questions of a topic: 30 ÷ 10 or 57 − 20 would be as easy as the ones before.
+  const notTens = (n) => (n % 10 ? n : n - 3);
   const isPrime = (n) => {
     if (n < 2) return false;
     for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;
@@ -179,12 +181,12 @@
         gen(r, s) {
           const a = int(r, 21, 58);
           if (s === 0) { const b = int(r, 2, 9); return q(t`${a} + ${b} = □`, a + b, addOnesTip(a, b)); }
-          const b = s === 1 ? 10 * int(r, 1, 4) : int(r, 11, 41), tens = Math.floor(b / 10) * 10;
+          const b = s === 1 ? 10 * int(r, 1, 4) : notTens(int(r, 11, 41)), tens = Math.floor(b / 10) * 10;
           return q(t`${a} + ${b} = □`, a + b, b % 10 ? `Add the tens: ${a - (a % 10)} + ${tens}. Add the ones: ${a % 10} + ${b % 10}. Put them together.` : `Count on ${count(b / 10, 'ten')}. The ones stay the same.`);
         } },
       { id: 'sub100', name: 'Take away to 100', pace: 7, tip: 'Take away the tens first, then the ones.',
         gen(r, s) {
-          const a = int(r, 45, 99), b = [int(r, 2, 9), 10 * int(r, 1, 4), int(r, 11, 39)][s];
+          const a = int(r, 45, 99), b = [int(r, 2, 9), 10 * int(r, 1, 4), notTens(int(r, 11, 39))][s];
           return q(t`${a} − ${b} = □`, a - b, s === 0 ? takeOnesTip(a, b) : b % 10 ? `Take away ${b - (b % 10)} first, then ${b % 10}.` : `Count back ${count(b / 10, 'ten')}. The ones stay the same.`);
         } },
       { id: 'coins', name: 'Count the coins', pace: 7, tip: 'Start with the biggest coin and count on.',
@@ -215,24 +217,27 @@
         gen(r, s) {
           const up = (a, step, whole, word) => (a % step === 0 ? `Think in ${word}s: ${count(a / step, word)} and how many more make 10 ${word}s?`
             : a > whole - step ? t`Count on from ${a} to ${whole}.` : t`Go up to ${nextUp(a, step)} first, then count up in ${word}s.`);
-          if (s === 2) { const a = 50 * int(r, 1, 19); return q(t`${a} + □ = 1,000`, 1000 - a, up(a, 100, 1000, 'hundred')); }
-          const a = s ? int(r, 11, 89) : 5 * int(r, 1, 19);
+          if (s === 1) { const a = 100 * int(r, 0, 9) + 50; return q(t`${a} + □ = 1,000`, 1000 - a, up(a, 100, 1000, 'hundred')); }
+          const a = s ? 5 * int(r, 2, 17) + int(r, 1, 4) : 5 * int(r, 1, 19);
           return q(t`${a} + □ = 100`, 100 - a, up(a, 10, 100, 'ten'));
         } },
       { id: 'three', name: 'Three-digit numbers', pace: 7, tip: 'Work out which digit changes. The others may stay the same.',
         gen(r, s) {
-          const unit = [1, 10, 100][s], b = unit * int(r, 2, s === 2 ? 4 : 9);
-          const a = int(r, 510, 580), tens = Math.floor((a % 100) / 10) * 10, add = r() < 0.5;
-          const tip = s === 0 ? (add ? addOnesTip(a, b) : takeOnesTip(a, b))
-            : s === 2 ? `Only the hundreds change: 500 ${add ? '+' : '−'} ${b}.`
-            : add ? `Add the tens: ${tens} + ${b}.${tens + b >= 100 ? ' That is 100 or more, so the hundreds change too.' : ' The rest stays the same.'}`
-            : tens >= b ? `Take the tens away: ${tens} − ${b}. The rest stays the same.` : `Take away 100, then put ${100 - b} back.`;
+          // One digit changes, then the ones go past a ten, then the tens go past a hundred.
+          const unit = s ? [0, 1, 10][s] : pick(r, [1, 10, 100]), a = int(r, 510, 580), digit = Math.floor(a / unit) % 10;
+          let add = r() < 0.5, room = add ? 9 - digit : digit; // how much this digit can take before the next one changes
+          if (s ? room > 8 : room < 2) { add = !add; room = 9 - room; }
+          const b = unit * (s ? int(r, Math.max(2, room + 1), 9) : int(r, 2, Math.min(room, unit === 100 ? 4 : 9))), tens = 10 * Math.floor((a % 100) / 10);
+          const tip = unit === 1 ? (add ? addOnesTip(a, b) : takeOnesTip(a, b))
+            : unit === 100 ? `Only the hundreds change: 500 ${add ? '+' : '−'} ${b}.`
+            : add ? `Add the tens: ${tens} + ${b}.${s ? ' That is 100 or more, so the hundreds change too.' : ' The rest stays the same.'}`
+            : s ? `Take away 100, then put ${100 - b} back.` : `Take the tens away: ${tens} − ${b}. The rest stays the same.`;
           return add ? q(t`${a} + ${b} = □`, a + b, tip) : q(t`${a} − ${b} = □`, a - b, tip);
         } },
       { id: 'time', name: 'Tell the time', pace: 9, keys: ':', tip: 'The short hand shows the hour. The long hand shows the minutes.',
         gen(r, s) {
           const fives = Array.from({ length: 12 }, (_, i) => i * 5);
-          return clockQ(r, [[0, 15, 30, 45], fives, Array.from({ length: 60 }, (_, i) => i)][s]);
+          return clockQ(r, [[0, 15, 30, 45], fives, Array.from({ length: 60 }, (_, i) => i).filter((m) => m % 5)][s]);
         } },
       { id: 'frac3', name: 'Fractions', pace: 7, tip: 'The bottom number says how many equal parts there are. The top says how many you have.',
         gen(r, s) {
@@ -275,7 +280,7 @@
             const [n, d] = r() < 0.3 ? pick(r, [[1, 2], [1, 4], [3, 4]]) : [int(r, 3, 99), 100];
             return q(`{${n}/${d}} = □ as a decimal`, n / d, d !== 100 ? `Turn it into hundredths. What is {${n}/${d}} of 100?` : n < 10 ? 'Hundredths go in the second place after the point. The first place gets a 0.' : 'Hundredths fill two places after the point.', { full: `{${n}/${d}} = ${n / d}` });
           }
-          const d = pick(r, [10, 100]), n = int(r, 2, 99);
+          const d = pick(r, [10, 100]), n = notTens(int(r, 2, 99));
           return q(t`${n} ÷ ${d} = □`, n / d, moves(d, 'right'));
         } },
     ] },
@@ -286,7 +291,7 @@
           if (s === 0) { const n = int(r, 3, 99); return q(t`${n} × ${m} = □`, n * m, moves(m, 'left')); }
           const n = int(r, 11, 99) / 10;
           if (s === 1) return q(t`${n} × ${m} = □`, n * m, moves(m, 'left'));
-          const d = pick(r, [10, 100]), k = int(r, 12, 450);
+          const d = pick(r, [10, 100]), k = notTens(int(r, 12, 450));
           return q(t`${k} ÷ ${d} = □`, k / d, moves(d, 'right'));
         } },
       { id: 'squares', name: 'Squares and cubes', pace: 5, tip: '6² means 6 × 6. 2³ means 2 × 2 × 2.',
@@ -309,7 +314,7 @@
       { id: 'mult', name: 'Bigger multiplying', pace: 9, tip: 'Split it up: 34 × 6 is 30 × 6 plus 4 × 6.',
         gen(r, s) {
           if (s === 0) { const a = int(r, 2, 9), b = int(r, 2, 9); return q(t`${10 * a} × ${10 * b} = □`, 100 * a * b, `Work out ${a} × ${b}, then put two zeros on the end.`); }
-          const a = s === 1 ? int(r, 12, 35) : int(r, 26, 89), b = s === 1 ? int(r, 2, 5) : int(r, 3, 9), ones = a % 10;
+          const a = s === 1 ? int(r, 12, 35) : notTens(int(r, 26, 89)), b = s === 1 ? int(r, 2, 5) : int(r, 3, 9), ones = a % 10;
           return q(t`${a} × ${b} = □`, a * b, ones ? `Split it up: ${a - ones} × ${b} plus ${ones} × ${b}.` : `Work out ${a / 10} × ${b}, then put a zero on the end.`);
         } },
       { id: 'pct5', name: 'Percentages', pace: 6, tip: 'Per cent means out of 100. 10% is one tenth.',
@@ -322,7 +327,7 @@
         gen(r, s) {
           if (s === 0) { const a = int(r, 1, 9); return q(t`${a / 10} + □ = 1`, (10 - a) / 10, `Think in tenths: ${count(a, 'tenth')} and how many more make 10?`); }
           if (s === 1) { const a = int(r, 3, 29), b = int(r, 3, 29); return q(t`${a / 10} + ${b / 10} = □`, (a + b) / 10, `Think in tenths: ${a} tenths and ${b} tenths.`); }
-          const a = int(r, 3, 97); return q(t`${a / 100} + □ = 1`, (100 - a) / 100, `Think in hundredths: ${a} hundredths and how many more make 100?`);
+          const a = notTens(int(r, 3, 97)); return q(t`${a / 100} + □ = 1`, (100 - a) / 100, `Think in hundredths: ${a} hundredths and how many more make 100?`);
         } },
     ] },
     { year: 6, stations: [

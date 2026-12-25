@@ -209,10 +209,27 @@ test('tips: each question gets one that fits it', () => {
     ['t2510', 2, '10 ÷ 5 = □', /^Count in 5s/], ['t2510', 1, '5 × 7 = □', /^10 × 7 is 70\. Halve it/], ['t2510', 0, '2 × 9 = □', /^Double 9/],
     ['frac3', 0, '{1/3} of 24 = □', /^Split 24 into 3 equal parts/], ['frac3', 1, '{3/11} + {4/11} = {□/11}', /add the top numbers: 3 \+ 4/], ['frac3', 2, '{2/3} of 12 = □', /^Find \{1\/3\} of 12 first/],
     ['t348', 0, '3 × 7 = □', /^Double 7, then add one more 7/], ['t348', 1, '8 × 7 = □', /^4 × 7 is 28\. Double it/], ['d348', 0, '24 ÷ 3 = □', /3/], ['d348', 2, '40 ÷ □ = 5', /5 × 5 is 25\. Keep adding 5/],
-    ['bonds100', 2, '150 + □ = 1,000', /200 first/], ['three', 1, '515 − 90 = □', /Take away 100, then put 10 back/], ['halves', 2, '{1/3} of 6 = □', /3 equal parts/],
+    ['bonds100', 1, '150 + □ = 1,000', /200 first/], ['three', 2, '515 − 90 = □', /Take away 100, then put 10 back/], ['halves', 2, '{1/3} of 6 = □', /3 equal parts/],
     ['t679', 1, '6 × 7 = □', /^5 × 7 is 35\. Add one more 7/], ['t679', 1, '9 × 7 = □', /^10 × 7 is 70\. Take one 7 away/], ['pct5', 1, '0.55 = □%', /hundredths/], ['primes', 2, 'Which is a factor of 45?', /45/],
   ];
   for (const [id, stage, text, tip] of want) assert.match(made(id, stage, text).tip, tip, text);
+});
+
+test('stages: what a topic asks last is never as easy as what it asks before', () => {
+  const nums = (q) => [...q.text.matchAll(/[\d,.]+/g)].map(([x]) => +x.replace(/,/g, '')), tens = (x) => Math.round(x * 100) % 10 === 0;
+  // three-digit numbers: one digit changes, then the ones go past a ten, then the tens go past a hundred
+  const three = (q) => { const [a, b] = nums(q), unit = 10 ** (String(b).length - 1), digit = Math.floor(a / unit) % 10, to = digit + (q.text.includes('+') ? 1 : -1) * (b / unit); return to >= 0 && to <= 9 ? 0 : unit === 1 ? 1 : 2; };
+  const rules = {
+    three: (q, s) => three(q) === s,
+    bonds100: (q, s) => { const [a, whole] = nums(q); return s === 1 ? whole === 1000 && a % 100 === 50 : whole === 100 && (a % 5 === 0) === (s === 0); }, // 5s to 100, 50s to 1,000, any number to 100
+    time: (q, s) => s < 2 || +q.answer.split(':')[1] % 5 > 0,
+    tenths: (q, s) => s < 2 || nums(q)[0] % 10 > 0, x10: (q, s) => s < 2 || nums(q)[0] % 10 > 0, // not 30 ÷ 10
+    dec5: (q, s) => s < 2 || !tens(nums(q)[0]), // not 0.30 + □ = 1
+    mult: (q, s) => s < 2 || nums(q)[0] % 10 > 0, add100: (q, s) => s < 2 || nums(q)[1] % 10 > 0, sub100: (q, s) => s < 2 || nums(q)[1] % 10 > 0,
+  };
+  const units = new Set();
+  each((q, s, stage) => { if (rules[s.id]) assert.ok(rules[s.id](q, stage), `${s.id}, stage ${stage}: ${q.text} ${q.answer}`); if (s.id === 'three' && !stage) units.add(String(nums(q)[1]).length + q.text.match(/[+−]/)[0]); });
+  assert.equal(units.size, 6, 'the first stage has ones, tens and hundreds, to add and to take away');
 });
 
 test('tips: always there, short, true, and never the answer itself', () => {

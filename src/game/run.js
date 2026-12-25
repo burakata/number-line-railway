@@ -10,7 +10,7 @@
   const {
     state, body, scene, show, $, main, hereOf, store, picked, dailyDone, today, dailyAt, openOn, isOpen,
     sounds, picture, rich, unbroken, mining, cargo, DIGS, calm, BLOCKS, RACE_TO, home, LAMP, where, pad,
-    updateHud, showCard, ask, spoken, keysNow, freshen,
+    updateHud, showCard, rock, drawGem, ask, spoken, keysNow, freshen,
   } = Game;
 
   const TOP_MPH = 186;
@@ -40,7 +40,8 @@
     };
     if (mining(mode)) { // chosen topics, or this line's stations up to where the child is now
       const here = Math.floor(hereOf(y) / STAGES), from = topics.length ? topics : Array.from({ length: here - y * 6 + 1 }, (_, i) => y * 6 + i);
-      state.run.mine = Gems.createMine({ topics: from, even: !!topics.length, have: state.save.gems, make: (n, stage) => make(STATIONS[n], stage), related: mode === 'mine' ? Memory.related : undefined });
+      state.run.mine = Gems.createMine({ topics: from, even: !!topics.length, have: state.save.gems, make: (n, stage) => make(STATIONS[n], stage), related: mode === 'mine' ? Memory.related : undefined,
+        old: Memory.missed(state.save.know, today(), from) });
       state.run.found = [];
     }
     if (mode === 'daily') {
@@ -69,14 +70,16 @@
     main.focus({ preventScroll: true });
   }
 
-  // In the mine the child chooses: a bigger rock is a harder question with a rarer stone.
+  // In the mine the child chooses first: a bigger rock is a harder question with a rarer stone. The question comes after that.
   function choosing() {
     if (state.run.mode === 'mine' ? state.run.asked >= DIGS : state.run.left <= 0) return Game.finish();
     state.run.phase = 'pick'; state.run.t = 0; state.run.q = null; state.run.typed = '';
     scene.rocks(state.run.mine.slots); scene.choose(-1);
     main.querySelector('.play').classList.add('picking'); $('ask').innerHTML = '';
     $('where').innerHTML = '<span>Which rock?</span>';
-    $('pad').innerHTML = `<div class="rocks">${state.run.mine.slots.map((s, i) => `<button type="button" data-rock="${i}" style="--gem:${s.gem.colour}"><kbd aria-hidden="true">${i + 1}</kbd><span class="sr">${Gems.SIZES[i]} rock: ${s.q.visual ? '' : `${spoken(s.q.text.replace(/ = □$/, ''))}. `}</span>${s.q.visual ? `${picture(s.q.visual)}<span class="sr">. </span>` : `<b aria-hidden="true" class="${s.q.text.length > 17 ? 'long' : s.q.text.length > 11 ? 'mid' : ''}">${rich(s.q.text.replace(/ = □$/, ''), '<i class="gap"></i>')}</b>`}<span class="inside"><i class="dot"></i>${s.gem.name}${state.save.gems[s.gem.id] ? '' : ' <em>New</em>'}</span></button>`).join('')}</div>`;
+    const { slots } = state.run.mine;
+    $('pad').innerHTML = `<div class="rocks">${slots.map(rock).join('')}</div>`;
+    main.querySelectorAll('.rocks canvas').forEach((c, i) => drawGem(c, slots[i].gem, !!slots[i].cracked));
     $('live').textContent = `${state.run.card ? showCard(state.run.card) : ''}Which rock? Press 1, 2 or 3.`;
     updateHud();
   }
@@ -142,8 +145,8 @@
     if (!timedOut && unfinished(state.run.q, given)) { const say = 'Write the minutes too, with two digits.'; main.querySelector('.note').innerHTML = `<span class="tip">${say}</span>`; $('live').textContent = say; return; }
     const q = state.run.q, ok = isRight(q, given), secs = state.run.since;
     state.run.typed = given;
-    const old = state.run.mine && state.save.know.facts[Memory.keyOf(q)], putRight = !!state.run.mine && ok && (!!q.repeat && !q.related || !!old && old.due <= today()); // missed before, right now
-    // In the mine the question can be read before a rock is chosen, so the time says nothing.
+    const old = state.run.mine && state.save.know.facts[Memory.keyOf(q)], putRight = !!state.run.mine && ok && (!!state.run.mine.slots[state.run.slot].cracked || !!old && old.due <= today()); // missed before, right now
+    // Times in the mine are not taken as speed.
     Memory.record(state.save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options && !state.run.mine });
     if (ok && state.run.mode !== 'check' && !calm(state.run.mode) && !state.run.mine) state.save.pace = state.save.pace * 0.9 + Math.min(15, secs) * 0.1;
     store();

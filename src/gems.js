@@ -1,5 +1,5 @@
 /* The gem mine. Three rocks wait in the wall: a bigger rock holds a harder question
-   and a rarer stone. Afterwards the stones that came loose fall from the roof and are
+   and a rarer stone. A cracked one holds a question that was missed before. Afterwards the stones that came loose fall from the roof and are
    caught in a cart. Nothing is ever taken away from the cabinet.
    Loaded as a plain script in the browser and with require() in the tests. */
 (function (root) {
@@ -63,17 +63,20 @@
   const known = (n) => FINDS.filter((f) => n >= f).length;
   const next = (n) => { const f = FINDS.find((v) => n < v); return f ? f - n : 0; };
   const MILES = [6, 10, 16];
-  // Shining stones are for getting it right, not for being quick: the question can be read before a rock is chosen.
+  // Shining stones are for getting it right, not for being quick.
   const shines = (streak, putRight) => putRight || streak % 3 === 0;
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* The wall of rocks. topics: stations to ask about, the last one being where the child is now.
      make(station, stage) gives a question. have: what is already in the cabinet.
-     related(question): the same fact in another form, for when a missed one has been put right. */
-  function createMine({ topics, make, have = {}, r = Math.random, even = false, related = () => null }) {
-    const recent = [], again = [], mine = new Set(Object.keys(have));
+     related(question): the same fact in another form, for when a missed one has been put right.
+     old: questions missed on earlier days that are due to come back. */
+  function createMine({ topics, make, have = {}, r = Math.random, even = false, related = () => null, old = [] }) {
+    const recent = [], again = [], waiting = [...old], mine = new Set(Object.keys(have));
     let picks = 0, made = 0, last = null, extra = mine.size > 0; // extra: this visit still has a new stone to bring
+    let rest = 0; // the pick from which another old question may come
     const slots = [0, 1, 2].map((size) => fill(size));
+    settle();
 
     function question(size) {
       let q;
@@ -95,26 +98,37 @@
       return pick(r, old.filter((g) => g.id !== not));
     }
     function fill(size, not) { return { id: ++made, size, gem: gem(size, not), q: question(size) }; }
-    function settle() { // a missed question comes back in a rock of the same size, two picks later
+    /* A missed question comes back in a rock of the same size, two picks later, and that rock is cracked. One is cracked at a time,
+       until it is chosen. Those of this visit go first, then those of earlier days, with two picks in between.
+       The other form of a fact comes back in an ordinary rock: it is a second go, and its stone does not shine for it. */
+    function settle() {
+      if (!slots.some((s) => s.cracked)) {
+        const i = again.findIndex(({ at, q }) => at <= picks && !q.related);
+        if (i >= 0) { const { size, q } = again.splice(i, 1)[0]; crack(size, { ...q, repeat: true }); } else if (picks >= rest && waiting.length) { const q = waiting.shift(); crack(q.stage, q); }
+      }
       for (let i = again.length - 1; i >= 0; i--) {
         const { at, size, q } = again[i];
-        if (at > picks || q.related && slots[size].q.repeat) continue; // another form never takes the place of a missed one
+        if (at > picks || !q.related || slots[size].cracked || slots[size].q.related) continue; // another form never takes the place of a missed one, nor of another
         again.splice(i, 1); slots[size].q = { ...q, repeat: true };
       }
+    }
+    function crack(size, q) {
+      const s = slots[size]; if (s.q.related) again.push({ at: picks, size, q: s.q }); // it has its turn afterwards
+      s.q = q; s.cracked = true; recent.push(q.key);
     }
     return {
       slots,
       // The stone comes out and a new rock takes its place. bright: found shining.
       took(i, bright) {
-        const { gem: g, size, q } = slots[i], other = q.repeat && !q.related && related(q), found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
-        mine.add(g.id); picks++; slots[i] = fill(size, g.id); if (other) again.push({ at: picks + 2, size, q: other }); settle();
+        const { gem: g, size, q, cracked } = slots[i], other = q.repeat && !q.related && related(q), found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
+        mine.add(g.id); picks++; if (cracked) rest = picks + 2; slots[i] = fill(size, g.id); if (other) again.push({ at: picks + 2, size, q: other }); settle();
         return found;
       },
       // The stone is still in there: the same rock, with another question.
       missed(i) {
         const s = slots[i];
-        picks++; if (!s.q.repeat) again.push({ at: picks + 2, size: s.size, q: s.q });
-        s.q = question(s.size); settle();
+        picks++; if (s.cracked) rest = picks + 2; if (!s.q.repeat) again.push({ at: picks + 2, size: s.size, q: s.q });
+        s.q = question(s.size); s.cracked = false; settle();
       },
     };
   }

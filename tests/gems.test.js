@@ -60,6 +60,52 @@ test('mine: put right, the fact comes back once more in another form, and never 
   const plain = mine(9); plain.missed(1); for (let i = 0; i < 12; i++) { plain.took(i % 3, false); assert.ok(!plain.slots.some((x) => x.q.related)); } // the timed mine asks for none
 });
 
+const olds = (n) => Array.from({ length: n }, (_, i) => ({ text: `${i + 2} × 99 = □`, answer: 99 * (i + 2), key: `old ${i}`, station: 12, stage: i % 3 }));
+const cracked = (m) => m.slots.filter((s) => s.cracked);
+
+test('mine: with no old mistake waiting all three rocks are ordinary, and a missed question comes back in a cracked one', () => {
+  const m = mine(5), was = m.slots[2].q.key; assert.equal(cracked(m).length, 0);
+  m.missed(2); assert.equal(cracked(m).length, 0); m.took(0, false); assert.equal(cracked(m).length, 0, 'two picks later'); m.took(0, false);
+  assert.deepEqual(cracked(m), [m.slots[2]]); assert.equal(m.slots[2].q.key, was);
+  for (let i = 0; i < 5; i++) { m.took(i % 2, false); assert.equal(m.slots[2].q.key, was, 'it waits until it is chosen'); assert.ok(m.slots[2].cracked); }
+  const { gem } = m.slots[2]; m.missed(2); assert.equal(m.slots[2].gem, gem, 'wrong again takes nothing away'); assert.equal(cracked(m).length, 0);
+});
+
+test('mine: a question missed on an earlier day waits in a cracked rock, one rock at a time', () => {
+  const old = olds(5), m = mine(8, { old }), seen = [];
+  assert.deepEqual(cracked(m).map((s) => [s.size, s.q.key]), [[0, 'old 0']]); assert.ok(!m.slots[0].q.repeat, 'a first go today, so that the answer counts');
+  for (let i = 0; i < 40; i++) {
+    const at = m.slots.findIndex((s) => s.cracked); assert.ok(cracked(m).length <= 1);
+    if (at < 0) { m.took(i % 3, false); continue; }
+    seen.push([i, m.slots[at].q.key]); m.took(at, true); assert.equal(cracked(m).length, 0, 'an ordinary choice in between');
+  }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4].map((n) => [n * 3, `old ${n}`])); assert.equal(old.length, 5, 'the list it was given is left alone');
+});
+
+test('mine: a mistake of this visit goes before an older one, and an old one missed again comes back once', () => {
+  const m = mine(8, { old: olds(3) }); m.missed(0); m.took(1, false); m.took(1, false);
+  assert.deepEqual(cracked(m).map((s) => s.q.key), ['old 0']); assert.ok(cracked(m)[0].q.repeat);
+  m.missed(0); m.took(1, false); m.took(1, false); assert.deepEqual(cracked(m).map((s) => s.q.key), ['old 1']);
+});
+
+test('mine: however it is played, one rock is cracked at most, it stays, and the other form of a fact is in an ordinary rock', () => {
+  const related = (q) => ({ ...q, key: 'other ' + q.key, related: true, repeat: true });
+  let turned = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = seeded(seed * 31), m = mine(seed, { related, old: olds(seed % 4) }), due = [], had = [];
+    for (let i = 0; i < 60; i++) {
+      const was = cracked(m)[0], key = was && was.q.key, at = Math.floor(r() * 3), s = m.slots[at], { q } = s, right = r() < 0.6;
+      if (q.related) had.push(q.key); if (right && q.repeat && !q.related) due.push('other ' + q.key);
+      if (right) m.took(at, false); else m.missed(at);
+      assert.ok(cracked(m).length <= 1); if (was && was !== s) { assert.equal(cracked(m)[0], was); assert.equal(was.q.key, key); }
+      assert.ok(m.slots.every((x) => !(x.cracked && x.q.related)));
+    }
+    for (let i = 0; i < 60; i++) { const at = m.slots.findIndex((x) => x.cracked || x.q.related); if (at >= 0 && m.slots[at].q.related) had.push(m.slots[at].q.key); m.took(at < 0 ? i % 3 : at, false); }
+    for (const k of due) assert.ok(had.includes(k), `${k} was lost`); turned += due.length;
+  }
+  assert.ok(turned > 200);
+});
+
 test('mine: half the cabinet at most on the first visit, then one new stone a visit until it is full', () => {
   for (let s = 1; s <= 60; s++) {
     const have = {}; let visits = 0;

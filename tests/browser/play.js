@@ -15,24 +15,20 @@ module.exports = (t) => {
     const { facts } = (await G.saved()).know; assert.deepEqual(Object.values(facts).map((f) => [f.r, f.good]), [['3', 0]]);
   });
 
-  t.test('clock: shown on each rock, written with a colon, and half a time is not marked wrong', async (t) => {
-    const G = await open(t); await G.play('mine', n('time'));
-    const clocks = await G.run(() => [...document.querySelectorAll('.rocks button svg')].map((x) => x.getAttribute('aria-label')));
-    assert.equal(clocks.length, 3); assert.equal(new Set(clocks).size, 3, 'told apart by ear too'); for (const text of clocks) assert.match(text, /^A clock\. The short hand .+\. The long hand points to /);
+  t.test('clock: read out once its rock is chosen, written with a colon, and half a time is not marked wrong', async (t) => {
+    const G = await open(t); await G.play('mine', n('time')); assert.equal(await G.page.locator('.rocks .visual').count(), 0);
     await G.page.click('[data-rock="1"]'); await G.phase('ask');
-    assert.equal(await G.page.textContent('#live'), `${clocks[1]}. The time is what`);
+    const clock = await G.page.getAttribute('.ask .visual svg', 'aria-label'); assert.match(clock, /^A clock\. The short hand .+\. The long hand points to /);
+    assert.equal(await G.page.textContent('#live'), `${clock}. The time is what`);
     await G.page.keyboard.press('3'); await G.page.keyboard.press('Enter');
     assert.match(await G.page.innerText('.note'), /minutes too/); assert.equal(await G.run(() => __run().phase), 'ask');
     await G.page.keyboard.press('Backspace'); await G.answer(); assert.equal(await G.run(() => __run().right), 1);
   });
 
-  t.test('rocks: sums are read out in whole words, with their gap, their fraction and their minus', async (t) => {
-    for (const [id, first] of [['frac3', /^Small rock: 1\/\d+ of \d+\. $/], ['bonds10', /^Small rock: \d \+ what = 10\. $/], ['below0', /^Small rock: $/], ['coins', /^Small rock: $/]]) {
+  t.test('rocks: once one is chosen its sum is read out in whole words, with its gap, its fraction and its minus', async (t) => {
+    for (const [id, rock, want] of [['frac3', 0, /^1\/\d+ of \d+ = what$/], ['bonds10', 0, /^\d \+ what = 10$/], ['below0', 2, /^minus \d \+ \d+ = what$/], ['coins', 0, /^Coins: \d+p, \d+p\. what p altogether$/]]) {
       const G = await open(t, { save: { year: Math.floor(n(id) / 6) } }); await G.play('mine', n(id));
-      const rocks = await G.run(() => __run().mine.slots.map((s, i) => { const b = document.querySelector(`[data-rock="${i}"]`), sum = b.querySelector('b'); return [b.querySelector('.sr').textContent, !sum || sum.getAttribute('aria-hidden') === 'true']; }));
-      assert.equal(new Set(rocks.map(([said]) => said)).size, 3); assert.match(rocks[0][0], first); assert.ok(rocks.every(([, once]) => once), 'read once, not twice');
-      if (id === 'below0') assert.match(rocks[2][0], /^Big rock: minus \d \+ \d+\. $/);
-      if (id === 'coins') { await G.page.click('[data-rock="0"]'); await G.phase('ask'); assert.match(await G.page.textContent('#live'), /^Coins: \d+p, \d+p\. what p altogether$/); }
+      await G.page.click(`[data-rock="${rock}"]`); await G.phase('ask'); assert.match(await G.page.textContent('#live'), want);
     }
   });
 
