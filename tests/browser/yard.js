@@ -229,7 +229,7 @@ module.exports = (t) => {
   t.test('yard: the first sum of a level is a worked example, the next ones are blank, and a reload does not bring it back', async (t) => {
     const G = await open(t, { save: track(0) }), example = () => G.run(() => __yard().y.example); await enter(G); assert.equal(await example(), true);
     const digits = async () => { const { answer, kinds } = await look(G); return String(answer).padStart(kinds.length, ' ').split('').map((d) => d.trim()); };
-    await work(G); assert.deepEqual(await boxes(G), await digits(), 'the game shows it'); assert.match(await says(G), /Now write the answer over the grey numbers/); assert.equal(await G.page.locator('.answer .shown').count(), 2); assert.equal((await look(G)).over, false, 'and the child writes it');
+    await work(G); assert.deepEqual(await boxes(G), await digits(), 'the game shows it'); assert.match(await says(G), /Now write the answer over the grey numbers/); assert.equal(await G.page.locator('.answer .shown').count(), String((await look(G)).answer).length, 'every digit in grey, also when the answer is short'); assert.equal((await look(G)).over, false, 'and the child writes it');
     await keys(G, '9'); assert.deepEqual(await boxes(G), ['', '9']); await G.page.click('[data-press=rub]'); assert.deepEqual(await boxes(G), await digits());
     await write(G, 0); await write(G, (await look(G)).answer); await G.page.waitForSelector('[data-next]'); assert.deepEqual((await G.saved()).yard, { level: 0, good: 0, hard: 0 }, 'one mistake: as if nothing had been done');
     const blank = async () => { assert.equal(await example(), false); await work(G); assert.deepEqual(await boxes(G), ['', '']); await write(G, (await look(G)).answer); await G.page.waitForSelector('[data-next]'); };
