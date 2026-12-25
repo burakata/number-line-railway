@@ -129,9 +129,9 @@ module.exports = (t) => {
 
   t.test('yard: an early right answer stays in the box after Undo, and a wrong one after it means writing it again', async (t) => {
     const G = await open(t, { save: { miles: 640, ...track(0) } }), miles = async () => (await G.saved()).miles, first = async () => { const { op } = await look(G); await move(G, ...(op === '+' ? ['train0', 'yard0'] : ['yard0', 'train0'])); };
-    const early = async () => { const { answer } = await look(G); await write(G, answer); assert.match(await says(G), /is right\. Now make the yard show it/); await first(); await G.page.click('[data-undo]'); assert.equal(await G.page.textContent('.slot'), String(answer), 'it still counts, so it is still there'); return answer; };
+    const early = async () => { const { answer } = await look(G); await write(G, answer); assert.match(await says(G), /is right\. Now make the yard show it/); await first(); await G.page.click('[data-undo]'); assert.equal(await G.page.textContent('.answer'), String(answer), 'it still counts, so it is still there'); return answer; };
     await enter(G); await early(); assert.equal(await miles(), 640); await work(G); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 650); await G.page.click('[data-next]');
-    const answer = await early(); await write(G, answer + 1); assert.match(await says(G), /Not yet/); assert.equal(await G.page.textContent('.slot'), ''); await work(G);
+    const answer = await early(); await write(G, answer + 1); assert.match(await says(G), /Not yet/); assert.equal((await look(G)).typed, ''); await work(G);
     assert.equal((await look(G)).over, false); assert.match(await says(G), /Now write the answer/); assert.equal(await miles(), 650);
     await write(G, answer); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 660); await G.page.click('[data-next]');
     const same = await early(); await write(G, same); assert.match(await says(G), /is right/, 'written again, not behind the one that was there'); await work(G); await G.page.waitForSelector('[data-next]'); assert.equal(await miles(), 670);
@@ -182,6 +182,78 @@ module.exports = (t) => {
     await enter(N); await whole(N); assert.deepEqual((await N.saved()).yard, { level: 0, good: 1, hard: 0 }, 'a new sum: the mistake was made in the visit before');
   });
 
+  // What stands in each box under the line, and how it looks. sum: a sum of our own in place of the one the game would make.
+  const boxes = (G) => G.page.locator('.answer .total').allTextContents(), row = (G) => G.page.getAttribute('.answer', 'class'), keys = async (G, text) => { for (const k of text) await G.page.click(`[data-press="${k}"]`); };
+  const given = (G, a, op, b, level) => G.run(([a, op, b, level]) => { const { make } = Yard; Yard.make = () => { Yard.make = make; return Yard.task(a, op, b, level); }; }, [a, op, b, level]);
+
+  t.test('yard: the child writes the answer under the line, and the game fills in only what was done by hand', async (t) => {
+    const G = await open(t, { save: track(1, 1) }); await given(G, 27, '+', 34, 1); await enter(G);
+    assert.equal(await G.page.innerText('.sum'), '27 + 34'); assert.equal(await G.page.locator('.top [data-write]').count(), 0); assert.deepEqual(await boxes(G), ['', '']);
+    const quiet = async () => { const says = await G.page.locator('.written [aria-label], .written .sr').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label') || e.textContent).join(' ')); assert.doesNotMatch(says, /61|makes [16]\b/); return says; };
+    await move(G, 'train0', 'yard0'); assert.deepEqual(await boxes(G), ['', '11']); assert.equal(await G.page.locator('.answer .full').count(), 1); await quiet();
+    await move(G, 'yard0', 'yard1'); assert.deepEqual(await boxes(G), ['', '']); assert.deepEqual(await G.page.locator('.goods .carry').allInnerTexts(), ['1', '']); await quiet();
+    await move(G, 'train1', 'yard1'); assert.deepEqual(await boxes(G), ['', '']); assert.match(await quiet(), /Answer: empty/); assert.match(await says(G), /Now write the answer under the line\./);
+    await keys(G, '5'); assert.deepEqual(await boxes(G), ['', '5']); await keys(G, '1'); assert.deepEqual(await boxes(G), ['5', '1']); assert.equal(await G.page.getAttribute('.answer', 'aria-label'), 'Answer: 51');
+    await G.page.click('[data-press=go]'); assert.match(await says(G), /51 would be\s+5\s+pallets and 1\s+crate\.\s+The yard has\s+6\s+pallets and 1\s+crate\./); assert.deepEqual(await boxes(G), ['5', '1']); assert.match(await row(G), /\bbad\b/);
+    await keys(G, '6'); assert.deepEqual(await boxes(G), ['', '6'], 'a new number, not more digits behind the wrong one'); assert.doesNotMatch(await row(G), /\bbad\b/);
+    await keys(G, '1'); assert.doesNotMatch(await row(G), /\bok\b/); await G.page.click('[data-press=go]'); await G.page.waitForSelector('[data-next]'); assert.deepEqual(await boxes(G), ['6', '1']); assert.match(await row(G), /\bok\b/);
+    assert.equal(await G.page.evaluate(() => getComputedStyle(document.querySelector('.answer .total')).backgroundColor), 'rgb(34, 112, 74)');
+  });
+
+  t.test('yard: a wrong number leaves the boxes with the next thing the child does, and a full column is seen again', async (t) => {
+    const G = await open(t, { save: track(1, 1) }); await given(G, 27, '+', 34, 1); await enter(G); await move(G, 'train0', 'yard0'); await move(G, 'train1', 'yard1');
+    await keys(G, '70'); assert.deepEqual(await boxes(G), ['7', '0'], 'the written number takes the place of the full column'); assert.equal(await G.page.locator('.answer .full').count(), 0);
+    await G.page.click('[data-press=go]'); assert.deepEqual(await boxes(G), ['7', '0']); await G.page.click(spot('yard0')); assert.deepEqual(await boxes(G), ['', '11']);
+    await G.page.click(spot('yard0')); await keys(G, '7'); await G.page.click('[data-press=rub]'); assert.deepEqual(await boxes(G), ['', '11']);
+    await write(G, 70); await map(G); await enter(G); assert.deepEqual(await boxes(G), ['', '11'], 'nor does it wait for the child to come back');
+  });
+
+  t.test('yard: an answer with fewer digits goes to its own places, and nothing says beforehand how long it is', async (t) => {
+    for (const [a, b, want] of [[605, 517, ['', '8', '8']], [100, 99, ['', '', '1']]]) {
+      const G = await open(t, { save: track(5, 1) }); await given(G, a, '−', b, 5); await enter(G); await work(G);
+      assert.deepEqual(await boxes(G), ['', '', '']); const looks = await G.page.locator('.answer .total').evaluateAll((all) => all.map((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderColor, s.boxShadow, e.className].join(); })); assert.equal(new Set(looks).size, 1, 'the boxes look the same');
+      await keys(G, want.join('')); assert.deepEqual(await boxes(G), want); await G.page.click('[data-press=go]'); await G.page.waitForSelector('[data-next]'); assert.deepEqual(await boxes(G), want);
+    }
+  });
+
+  t.test('yard: there is one box for each column, so another digit is not taken', async (t) => {
+    const G = await open(t, { save: track(1, 1) }); await given(G, 47, '+', 38, 1); await enter(G); await keys(G, '715'); assert.deepEqual(await boxes(G), ['7', '1']); assert.equal((await look(G)).typed, '71');
+    await G.page.click('[data-press=rub]'); assert.deepEqual(await boxes(G), ['', '7']); await G.page.click('[data-press=rub]'); await keys(G, '0'); await keys(G, '85'); assert.deepEqual(await boxes(G), ['8', '5'], 'a zero in front is no digit of the number');
+  });
+
+  t.test('yard: a right answer given early is green under the line, also over a full column', async (t) => {
+    const G = await open(t, { save: track(1, 1) }); await given(G, 27, '+', 34, 1); await enter(G); await write(G, 61); assert.match(await says(G), /Yes, 61 is right\. Now make the yard show it/); assert.match(await row(G), /\bok\b/);
+    await move(G, 'train0', 'yard0'); assert.deepEqual(await boxes(G), ['6', '1']); assert.match(await row(G), /\bok\b/); await move(G, 'yard0', 'yard1'); await move(G, 'train1', 'yard1'); await G.page.waitForSelector('[data-next]');
+  });
+
+  t.test('yard: the first sum of a level is a worked example, the next ones are blank, and a reload does not bring it back', async (t) => {
+    const G = await open(t, { save: track(0) }), example = () => G.run(() => __yard().y.example); await enter(G); assert.equal(await example(), true);
+    const digits = async () => { const { answer, kinds } = await look(G); return String(answer).padStart(kinds.length, ' ').split('').map((d) => d.trim()); };
+    await work(G); assert.deepEqual(await boxes(G), await digits(), 'the game shows it'); assert.match(await says(G), /Now write the answer over the grey numbers/); assert.equal(await G.page.locator('.answer .shown').count(), 2); assert.equal((await look(G)).over, false, 'and the child writes it');
+    await keys(G, '9'); assert.deepEqual(await boxes(G), ['', '9']); await G.page.click('[data-press=rub]'); assert.deepEqual(await boxes(G), await digits());
+    await write(G, 0); await write(G, (await look(G)).answer); await G.page.waitForSelector('[data-next]'); assert.deepEqual((await G.saved()).yard, { level: 0, good: 0, hard: 0 }, 'one mistake: as if nothing had been done');
+    const blank = async () => { assert.equal(await example(), false); await work(G); assert.deepEqual(await boxes(G), ['', '']); await write(G, (await look(G)).answer); await G.page.waitForSelector('[data-next]'); };
+    await G.page.click('[data-next]'); await blank(); await map(G); await enter(G); await blank(); await G.page.click('[data-next]'); await blank(); assert.equal((await G.saved()).yard.level, 1);
+    await G.page.click('[data-next]'); assert.deepEqual([(await look(G)).level, await example()], [1, true], 'a new level'); await whole(G); await G.home(); await enter(G); assert.deepEqual([(await look(G)).level, await example()], [1, false]);
+  });
+
+  t.test('yard: at the top level three clean sums in a row do not bring the worked example back, nor does a reload after them', async (t) => {
+    const G = await open(t, { save: track(5, 2) }), example = () => G.run(() => __yard().y.example); await enter(G); assert.equal(await example(), false); await whole(G); await G.page.click('[data-next]'); assert.deepEqual([(await look(G)).level, await example()], [5, false]);
+    await G.home(); await enter(G); assert.deepEqual([(await look(G)).level, await example()], [5, false]);
+  });
+
+  t.test('yard: a copy put in the place of this player at the start of a level brings its worked example', async (t) => {
+    const G = await open(t, { save: { miles: 80, ...track(2) } }); await enter(G); const text = await copyOf(G, 'engine'); await whole(G); await G.page.click('[data-next]'); assert.equal(await G.run(() => __yard().y.example), false);
+    await map(G); await restore(G, text, 'replace'); await enter(G); assert.equal(await G.run(() => __yard().y.example), true);
+  });
+
+  t.test('yard: on a low screen the row of boxes is one button that opens the keys, also by keyboard', async (t) => {
+    const G = await open(t, { save: track(5, 1), size: [568, 320] }); await enter(G); assert.equal(await G.page.locator('.written button').count(), 1); const b = await G.page.locator('.answer').boundingBox(); assert.ok(b.height >= 44 && b.width > 90, `${b.width} by ${b.height}`);
+    const open1 = () => G.page.isVisible('[data-press="1"]'); assert.equal(await open1(), false);
+    await G.page.mouse.click(b.x + 8, b.y + b.height - 5); assert.equal(await open1(), true, 'at its edge, away from the digits'); await G.page.click('.answer'); assert.equal(await open1(), false);
+    await G.page.focus('.answer'); await G.page.keyboard.press('Enter'); assert.equal(await open1(), true); assert.equal(await G.run(() => document.activeElement.matches('.answer')), true, 'the place on the page is not lost'); await G.page.keyboard.press('0'); await G.page.keyboard.press('Enter'); assert.match(await says(G), /Not yet/);
+  });
+
   t.test('yard: a player removed in another window leaves the yard, so the sum is nobody else\'s', async (t) => {
     const G = await open(t); await G.run(() => { const book = Save.open(localStorage); book.add('bell'); book.choose('bell'); book.store({ ...Save.fresh(), year: 2, met: true, sound: false }); }); await G.home(); await G.page.click('[data-drive=bell]'); await enter(G);
     const W = await open(t, { beside: G }); await W.run(() => { const book = Save.open(localStorage); book.choose('engine'); book.remove('bell', 'bell'); });
@@ -217,6 +289,7 @@ module.exports = (t) => {
         for (const x of document.querySelectorAll('.goods .name')) if (x.getClientRects().length && over(box(x.children[0]), box(x.children[1]))) note(`${name}: ${x.textContent} lies over its count`);
         for (const x of document.querySelectorAll('.goods .things svg')) { const r = box(x), q = box(x.closest('.spot')); if (r.width && (r.left < q.left - 1 || r.right > q.right + 1 || r.bottom > q.bottom + 1)) note(`${name}: the pile in ${x.closest(".spot").dataset.at} is bigger than its place, ${[r.left - q.left, q.right - r.right, q.bottom - r.bottom].map(Math.round)}`); }
         const w = $('.goods .written'), c = box($('.goods .columns')); if (c.left < box(w).left - 1 || c.right > box(w).right + 1 || c.bottom > box(w).bottom + 1 || c.top < box(w).top - 1) note(`${name}: the written sum is too big`);
+        for (const x of document.querySelectorAll('.answer .total:not(:empty)')) { const r = document.createRange(); r.selectNodeContents(x); const d = box(r), q = box(x); if (d.left < q.left + 1 || d.right > q.right - 1) note(`${name}: ${x.textContent} is wider than its box`); }
         const top = [...$('.goods .top').children].map(box); top.forEach((r, i) => top.slice(i + 1).forEach((q) => { if (over(r, q)) note(`${name}: the row at the top is too full`); }));
       };
       for (const [a, op, b] of [[47, '+', 38], [99, '−', 89], [989, '−', 899], [432, '−', 178], [203, '−', 48], [889, '+', 99], [578, '+', 399]]) {

@@ -54,19 +54,24 @@
   // Three clean tasks go up one level, two hard ones in a row go down one. Anything between takes nothing away, so the three need not be in a row.
   // Clean: no wrong answer and no full instruction. The first step of a hint, which only says where to look, is still clean.
   // Refused moves and Undo never count: trying things out is how the yard is meant to be used.
+  // At the top and at the bottom the count stays as it is: beginning again would look like the first sum of a level.
   function step(track, how) {
     let { level = 0, good = 0, hard = 0 } = track || {};
     if (how === 'hard') { good = 0; hard++; } else { hard = 0; if (how === 'clean') good++; }
-    if (good >= 3) { good = 0; level = Math.min(level + 1, LEVELS.length - 1); }
-    if (hard >= 2) { hard = 0; level = Math.max(level - 1, 0); }
+    if (good >= 3) { if (level < LEVELS.length - 1) { good = 0; level++; } else good = 2; }
+    if (hard >= 2) { if (level > 0) { hard = 0; level--; } else hard = 1; }
     return { level, good, hard };
   }
+  // Has the child just come to this level? Then the sum is a worked example: its total fills in, and the child writes it.
+  // last: the level of the sum before this one, if the game still knows it.
+  const first = (track, last) => { const { level = 0, good = 0, hard = 0 } = track || {}; return !good && !hard && last !== level; };
 
   /* ---------- One task in the yard ---------- */
   // A place is 'yard0' or 'train2': where it is and which column, 0 for the ones.
   const at = (id) => ({ train: id.startsWith('train'), kind: +id.slice(-1) });
 
-  function create(t) {
+  // example: a worked example, see first()
+  function create(t, example = false) {
     const A = digits(t.a), B = digits(t.b), add = t.op === '+', top = t.columns - 1, kinds = [0, 1, 2].slice(0, t.columns), past = [];
     // bay: how many stand in each column. moved: has the train's part of this column been moved?
     // swaps: exchanges between this column and the next one up. given: the child has written the right answer, and no wrong one since.
@@ -146,7 +151,7 @@
       if (moving()) return add ? `Unload the train: ${load(waiting())}.` : `Load the train: ${load(waiting())}.`;
       const c = over();
       if (c !== undefined) return `${many(s.bay[c], c)} will not fit in one digit.`;
-      return given ? `${t.text} = ${t.answer}.` : 'The yard is tidy. Now write the answer.';
+      return given ? `${t.text} = ${t.answer}.` : `The yard is tidy. Now write the answer ${example ? 'over the grey numbers' : 'under the line'}.`;
     }
 
     /* The written sum, hundreds first. was: a digit that has been crossed out. carry: the small 1 under the line.
@@ -212,7 +217,7 @@
     }
 
     return {
-      task: t, kinds, empty, why, amount, move, undo, now, column, help, check, tidy,
+      task: t, example, kinds, empty, why, amount, move, undo, now, column, help, check, tidy,
       done: () => given && tidy(),
       given: () => given,
       canUndo: () => past.length > 0,
@@ -225,7 +230,7 @@
     };
   }
 
-  const api = { ITEMS, COLUMNS, LEVELS, exchanges, task, make, step, create, load };
+  const api = { ITEMS, COLUMNS, LEVELS, exchanges, task, make, step, first, create, load };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Yard = api;
 })(typeof window !== 'undefined' ? window : globalThis);
