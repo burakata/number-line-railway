@@ -12,6 +12,12 @@ Raporlar yazıldıkları günün kaydıdır, içlerindeki puanlar ve bulgular de
 
 **Durum sözcükleri.** *Yapıldı*: oyunda, yayında ve testi var. *Kısmen*: bir bölümü yapıldı, eksiği yazıyor. *Yapılmadı*: istendi, sırada. *Yapmıyoruz*: şimdilik bilerek dışarıda.
 
+## Henüz yayında değil, 25 Aralık
+
+| Konu | Ne değişti | Nerede | Denetleyen test |
+| --- | --- | --- | --- |
+| Goods Yard cevabı kendisi yazıyordu, son adım kopyalamaktı | Çocuk cevabı yazılı işlemin altındaki kutulara yazar. Oyun yalnızca elle yapılanı gösterir: eldeki 1, üstü çizilen rakam, taşan sütun. Bir seviyenin ilk işlemi örnektir: sonuç gri dolar, çocuk üstüne yazar | [game/yard.js](../src/game/yard.js), [yard.js](../src/yard.js), [yard.css](../src/yard.css) | [yard.test.js](../tests/yard.test.js) "the worked example", [tests/browser/yard.js](../tests/browser/yard.js) "the child writes the answer" ve sonrakiler |
+
 ## Üçüncü inceleme, Goods Yard, 24 Aralık
 
 [Raporun](goods-yard-live-review-2026-12-24.md) altı bulgusu da canlı sitede yinelendi ve gerçekti. Hepsi [PR 24](https://github.com/burakata/number-line-railway/pull/24) ile düzeldi. Her düzeltmenin, düzeltmeden önce kırmızı olan bir testi var. Mil, seviye sayısı ve ziyaret uzunluğu değişmedi.
@@ -107,7 +113,7 @@ Aynı incelemedeki üç oyun önerisi:
 
 İki inceleme de önermişti. 24 Aralık'ta [PR 21](https://github.com/burakata/number-line-railway/pull/21) ile eklendi ve yayında. Onaylanan biçimi [20. kararda](decisions/active.md).
 
-**Ne yapıyor.** Çocuk alt alta toplama ve çıkarmayı kasa (1), palet (10) ve vagon (100) taşıyarak yapar. On kasayı palete kendisi çevirir, gerekince paleti kendisi açar. Yazılı işlem yanında kendiliğinden dolar, cevabı çocuk yazar. Süre yok.
+**Ne yapıyor.** Çocuk alt alta toplama ve çıkarmayı kasa (1), palet (10) ve vagon (100) taşıyarak yapar. On kasayı palete kendisi çevirir, gerekince paleti kendisi açar. Yazılı işlem yanında çocuğun yaptığını gösterir, cevabı çocuk yazar. Süre yok.
 
 | Kural | Ayrıntı |
 | --- | --- |

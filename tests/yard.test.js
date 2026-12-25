@@ -43,7 +43,8 @@ const SENTENCES = [
   [`The train still (has|needs) .*`, (y, m) => { assert.equal(m[1], plus(y) ? 'has' : 'needs'); isWaiting(y, m[0]); }],
   [`(\\d+) ${I} will not fit in one digit`, (y, m) => { assert.equal(y.bay(kind(m[2])), +m[1]); assert.ok(+m[1] > 9); }],
   [`The yard is tidy`, (y) => { assert.ok(y.tidy()); y.kinds.forEach((c) => assert.ok(y.bay(c) < 10 && !waiting(y)[c])); }],
-  [`Now write the answer`, (y) => assert.equal(y.value(), y.task.answer)],
+  [`Now write the answer under the line`, (y) => { assert.equal(y.value(), y.task.answer); assert.ok(!y.example); }],
+  [`Now write the answer over the grey numbers`, (y) => { assert.equal(y.value(), y.task.answer); assert.ok(y.example); }],
   [`There are no ${I} here`, (y, m, at) => { assert.equal(y.bay(kind(m[1])), 0); assert.equal(at.from, `yard${kind(m[1])}`); }],
   [`A ${I} opens into ten ${I}`, (y, m) => { assert.equal(kind(m[1]), kind(m[2]) + 1); }],
   [`There are no ${I} on the train`, (y, m) => assert.equal(waiting(y)[kind(m[1])], 0)],
@@ -230,6 +231,43 @@ test('hints: first what to look at, then what to do. Followed from the start the
   });
 });
 
+test('the worked example: its last sentence says where to write, and everything else is as in any other sum', () => {
+  each((t) => {
+    const y = Yard.create(t, true), other = Yard.create(t); assert.ok(y.example && !other.example);
+    assert.equal(y.now(), other.now()); finish(y); isTrue(y, y.now()); assert.match(y.now(), /over the grey numbers/); assert.ok(y.check(t.answer).done); isTrue(y, y.now());
+  }, 200);
+});
+
+test('the worked example comes with the first sum of a level and never again while the child stays there', () => {
+  const top = LEVELS.length - 1, r = seeded(9);
+  for (const from of LEVELS) for (const odds of [['clean'], ['fine'], ['hard', 'fine'], ['clean', 'fine', 'hard'], ['clean', 'clean', 'clean', 'fine', 'hard']]) {
+    let track = { level: from, good: 0, hard: 0 }, last; // last: the level of the sum before
+    for (let i = 0; i < 400; i++) {
+      assert.equal(Yard.first(track, last), last !== track.level, JSON.stringify([track, last, odds])); last = track.level;
+      track = Yard.step(track, odds[Math.floor(r() * odds.length)]);
+    }
+  }
+  // Opened again, the game knows only what is saved. Three clean sums at the top, or two hard ones at the bottom, are not an arrival.
+  assert.equal(Yard.first(['clean', 'clean', 'clean'].reduce(Yard.step, { level: top })), false); assert.equal(Yard.first(['hard', 'hard'].reduce(Yard.step, { level: 0 })), false);
+  assert.equal(Yard.first({ level: 3, good: 1, hard: 0 }), false); assert.equal(Yard.first({ level: 3, good: 0, hard: 1 }), false); assert.equal(Yard.first(undefined), true);
+});
+
+test('levels: at the top and at the bottom the count stays, and the levels go exactly as they did when it began again', () => {
+  const was = ({ level, good, hard }, how) => { // the rule before 25 December 2026
+    if (how === 'hard') { good = 0; hard++; } else { hard = 0; if (how === 'clean') good++; }
+    if (good >= 3) { good = 0; level = Math.min(level + 1, LEVELS.length - 1); } if (hard >= 2) { hard = 0; level = Math.max(level - 1, 0); }
+    return { level, good, hard };
+  };
+  const r = seeded(21);
+  for (const odds of [['clean', 'fine', 'hard'], ['clean', 'clean', 'clean', 'hard'], ['hard', 'hard', 'fine', 'clean']]) for (const level of LEVELS) {
+    let a = { level, good: 0, hard: 0 }, b = a;
+    for (let i = 0; i < 3000; i++) {
+      const how = odds[Math.floor(r() * odds.length)]; a = was(a, how); b = Yard.step(b, how); assert.equal(b.level, a.level);
+      assert.ok(b.good <= 2 && b.hard <= 1, 'still what a save may hold');
+    }
+  }
+});
+
 test('every sentence was met and checked at least once', () => {
   const missed = SENTENCES.filter((_, i) => !seen.has(i)).map(([re]) => re.source);
   assert.deepEqual(missed, []);
@@ -287,5 +325,5 @@ test('an early right answer counts until a wrong one is given after it, also whe
   const load = (y) => { y.move('yard0', 'train0'); y.move('yard1', 'train1'); assert.ok(y.tidy()); };
   const left = early(); assert.ok(left.given()); load(left); assert.ok(left.done());
   const changed = early(); assert.ok(!changed.check(24).right); assert.ok(!changed.given()); load(changed);
-  assert.ok(!changed.done()); assert.equal(changed.now(), 'The yard is tidy. Now write the answer.'); assert.ok(changed.check(23).done); assert.ok(changed.done());
+  assert.ok(!changed.done()); assert.equal(changed.now(), 'The yard is tidy. Now write the answer under the line.'); assert.ok(changed.check(23).done); assert.ok(changed.done());
 });

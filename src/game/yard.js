@@ -10,8 +10,9 @@
 
   /* A visit stays here while the game is open, so a sum left half way is still there after a look at the map.
      y: the sum being worked (Yard.create). at: how many sums came before it. held: the pile that has been picked up. lit: places a hint
-     points at. writing: the number is being written. touched: something has been moved. over: this sum is finished. before: the written sum as last drawn. */
+     points at. writing: the number is being written. wrong: the number that was not right, until the child does something else. touched: something has been moved. over: this sum is finished. before: the written sum as last drawn. */
   let v = null, root = null;
+  const levels = {}; // the level of the last sum of each player, while the game is open
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const shown = () => !!root && root.isConnected, here = () => shown() && !document.querySelector('dialog[open]'); // here: and nothing in front of it
   const find = (s) => root.querySelector(s), spot = (id) => find(`[data-at="${id}"]`), spots = () => [...root.querySelectorAll('.spot')];
@@ -20,17 +21,18 @@
   const only = (c, n) => Yard.load([0, 1, 2].map((k) => (k === c ? n : 0)));
 
   function sum(at, last) {
-    v = { who: book.now, at, y: Yard.create(Yard.make(state.save.yard.level, Math.random, last)), held: null, typed: '', lit: [], writing: false, touched: false, over: false, before: null };
+    const { yard } = state.save, example = Yard.first(yard, levels[book.now]); levels[book.now] = yard.level;
+    v = { who: book.now, at, y: Yard.create(Yard.make(yard.level, Math.random, last), example), held: null, typed: '', wrong: '', lit: [], writing: false, touched: false, over: false, before: null };
   }
   // The one that was left, unless it was finished or belongs to somebody else
   function resume() {
     if (!v || v.who !== book.now || v.y.task.level !== state.save.yard.level && !v.over) return sum(0);
     if (v.over) return sum((v.at + 1) % SUMS, v.y.task);
-    v.held = null; v.lit = []; v.writing = false;
+    letGo();
   }
 
   // A copy has taken the place of this player's save, so the sums of the visit before it are not in there.
-  function dropVisit(who) { if (v && v.who === who) v = null; }
+  function dropVisit(who) { delete levels[who]; if (v && v.who === who) v = null; }
 
   function yard() {
     if ((freshen() || {}).gone) return Game.play();
@@ -81,6 +83,7 @@
   function build() {
     const order = v.y.kinds.slice().reverse();
     root.dataset.columns = order.length; root.dataset.op = adding() ? 'add' : 'take';
+    find('.sum').textContent = v.y.task.text;
     find('.place').innerHTML = `${TOWN}<div class="line train">${LOCO}${order.map((c) => `<button type="button" class="spot" data-at="train${c}"><span class="things"></span><span class="bed"></span><b class="count"></b></button>`).join('')}</div><div class="rails"></div>
       <div class="line ground"><div class="arrow" aria-hidden="true"><svg viewBox="0 0 60 84"><path d="${adding() ? 'M20 4h20v40h16L30 80 4 44h16z' : 'M20 80h20V40h16L30 4 4 40h16z'}"/></svg></div>${order.map((c) => `<button type="button" class="spot" data-at="yard${c}"><span class="name"><span>${Yard.COLUMNS[c]}</span><b class="count">0</b></span><span class="things"></span></button>`).join('')}</div>`;
     const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0']; // in the same places as in the rest of the game
@@ -95,7 +98,7 @@
     const { y, over } = v, waiting = y.kinds.some((c) => y.train(c).n && !y.train(c).moved);
     // First everything that changes how much room there is.
     for (const [name, on] of Object.entries({ ready: y.tidy() && !over, moving: waiting, fresh: !v.touched, writing: v.writing, won: over })) root.classList.toggle(name, on);
-    if (!late) { drawSum(); drawWritten(); } // on a low screen the yard is as wide as the written sum leaves it
+    if (!late) drawWritten(); // on a low screen the yard is as wide as the written sum leaves it
     for (const el of spots()) if (el.dataset.at !== late) drawSpot(el);
     mark();
     find('[data-undo]').disabled = !y.canUndo() || over; find('[data-hint]').disabled = over;
@@ -121,26 +124,27 @@
     }
     for (const el of root.querySelectorAll('.written [data-c]')) el.classList.toggle('hot', !!held && el.dataset.c === held.slice(-1));
   }
-  function drawSum() {
-    const { y, typed, over } = v, h = find('.sum');
-    h.innerHTML = `<span>${y.task.text} =</span> <button type="button" class="slot${typed.length > 3 ? ' many' : ''}" data-write aria-label="Answer: ${typed || 'empty'}">${typed}</button>`;
-    h.classList.toggle('is-right', over);
-  }
+  /* The number stands in the boxes from the right, as on a calculator, and takes the place of everything the game shows there:
+     a column too full for one digit, and in a worked example the total. */
   function drawWritten() {
-    const cols = v.y.column(), was = v.before, cell = (cls, c, what) => `<span class="${cls}" data-c="${c.kind}">${what}</span>`;
+    const { typed, wrong, over } = v, cols = v.y.column(), was = v.before, number = typed || wrong, digits = [...number.padStart(cols.length)];
+    const shown = (c) => (!number && (c.over || v.y.example) ? c.sum : ''), focused = document.activeElement.matches('.answer');
+    const cell = (cls, c, what) => `<span class="${cls}" data-c="${c.kind}">${what}</span>`;
     const fresh = (c, i, key) => (was && was[i][key] !== c[key] ? ' new' : '');
     const top = (c) => {
       if (c.was === null) return c.top;
       return c.top === c.was + 10 ? `<sup>1</sup>${c.was}` : `<i>${c.top}</i><s>${c.was}</s>`; // the small 1 written in front, or a digit crossed out
     };
-    const heard = cols.map((c) => `${c.name}: ${c.top || 0} ${adding() ? 'and' : 'take away'} ${c.bottom || 0}${c.carry ? ' and 1' : ''}${c.sum === '' ? '' : `, makes ${c.sum}`}`).join('. ');
-    find('.written').innerHTML = `<div class="columns" role="img" aria-label="${heard}">
+    const heard = cols.map((c) => `${c.name}: ${c.top || 0} ${adding() ? 'and' : 'take away'} ${c.bottom || 0}${c.carry ? ' and 1' : ''}${shown(c) === '' ? '' : `, makes ${c.sum}`}`).join('. ');
+    const total = (c, i) => cell(`d total${shown(c) === '' ? '' : `${c.over ? ' full' : ' shown'}${fresh(c, i, 'sum')}`}`, c, number ? digits[i].trim() : shown(c));
+    find('.written').innerHTML = `<div class="columns"><div class="given" role="img" aria-label="${heard}">
       <span></span>${cols.map((c) => cell('head-of', c, c.name[0].toUpperCase())).join('')}
       <span></span>${cols.map((c, i) => cell(`d upper${fresh(c, i, 'top')}`, c, top(c))).join('')}
       <span class="d">${v.y.task.op}</span>${cols.map((c) => cell('d', c, c.bottom)).join('')}
-      <span class="rule"></span>
-      <span></span>${cols.map((c, i) => cell(`d total${c.over ? ' full' : ''}${fresh(c, i, 'sum')}`, c, c.sum)).join('')}
-      <span></span>${cols.map((c, i) => cell(`carry${fresh(c, i, 'carry')}`, c, c.carry || '')).join('')}</div>`;
+      <span class="rule"></span></div>
+      <button type="button" class="answer${over || typed && typed === accepted() ? ' ok' : wrong ? ' bad' : ''}" data-write aria-label="Answer: ${number || 'empty'}">${cols.map(total).join('')}</button>
+      <div class="given" aria-hidden="true"><span></span>${cols.map((c, i) => cell(`carry${fresh(c, i, 'carry')}`, c, c.carry || '')).join('')}</div></div>`;
+    if (focused) find('.answer').focus({ preventScroll: true });
     v.before = cols;
   }
   // Each part has its own line, with a small picture in every number of crates, pallets or wagons.
@@ -154,7 +158,7 @@
   let land = null, drag = null, quiet = 0; // land: brings a pile that is still on its way there at once. quiet: when the last drag ended
   const settle = () => { if (land) land(); };
   const again = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-  const letGo = () => { v.held = null; v.lit = []; v.writing = false; };
+  const letGo = () => { v.held = null; v.lit = []; v.writing = false; v.wrong = ''; };
 
   function go(from, to, dropped) {
     settle(); letGo(); v.touched = true;
@@ -198,21 +202,24 @@
   }
 
   /* ---------- The answer ---------- */
-  const accepted = () => (v.y.given() ? String(v.y.task.answer) : ''); // a right answer given early still counts, so it stays in the box
+  const accepted = () => (v.y.given() ? String(v.y.task.answer) : ''); // a right answer given early still counts, so it stays in the boxes
   function press(k) {
     settle(); if (v.over) return;
     letGo(); v.writing = true;
     if (k === 'go') { answer(); return; }
-    if (k === 'rub') v.typed = v.typed.slice(0, -1); else if (v.typed.length < 5) v.typed = v.typed === '0' || v.typed === accepted() ? k : v.typed + k; // a new number, not more digits behind the one that counts
-    draw();
+    const full = v.typed.length === v.y.kinds.length;
+    if (k === 'rub') v.typed = v.typed.slice(0, -1);
+    else if (v.typed === '0' || v.typed === accepted()) v.typed = k; // a new number, not more digits behind the one that counts
+    else if (!full) v.typed += k;
+    draw(); if (full && v.typed.length === v.y.kinds.length) again(find('.answer'), 'no'); // no box is left for it
   }
   function answer() {
     if (!v.typed) { say('Write a number first.', v.y.now()); draw(); return; }
     const r = v.y.check(+v.typed); v.writing = false;
     if (r.done) { finish(); return; }
     if (r.right) { say(r.say, v.y.now()); draw(); return; }
-    v.typed = ''; sounds.wrong();
-    say(...r.say.split(/(?<=\.) (?=The yard)/)); draw(); again(find('.sum'), 'no');
+    v.wrong = v.typed; v.typed = ''; sounds.wrong();
+    say(...r.say.split(/(?<=\.) (?=The yard)/)); draw(); again(find('.answer'), 'no');
   }
   // The level and the miles are kept after every sum, so leaving early loses nothing.
   function finish() {
