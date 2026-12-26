@@ -93,15 +93,15 @@ function rockGeometry(list, whole, colour, tone, middle) {
   const g = new THREE.BufferGeometry(); for (const [name, a, k] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['surf', surf, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
   return g;
 }
-// The cracks of a rock with an old mistake in it: one down the front with branches, as x and y from the middle of the front to its edge.
+// The cracks of a rock that was answered wrong: one down the front with branches, as x and y from the middle of the front to its edge.
 const CRACK = [[0.05, 1.1, 0.16, 0.6, -0.1, 0.24, 0.13, -0.18, -0.06, -0.55, 0.1, -1], [0.16, 0.6, 0.5, 0.68, 0.74, 0.42, 1.05, 0.5], [-0.1, 0.24, -0.45, 0.12, -0.62, -0.22, -1, -0.3], [0.13, -0.18, 0.46, -0.34, 0.62, -0.75], [-0.45, 0.12, -0.72, 0.5]];
 // planes: the sides of the rock. turn: how far it stands turned round. thick, out: how wide the line is and how far it stands out.
-function crackGeometry(planes, turn, seed, thick, out) {
+function crackGeometry(planes, turn, seed, thick, out, lines = CRACK) {
   const parts = [], way = seed % 2 ? 1 : -1, at = (x, y) => { // that point on the surface
     const a = way * x * 1.15 - turn, e = y * 0.95 + 0.1, d = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
     return grain(d.multiplyScalar(Math.min(...planes.map(([p, q, r, far]) => { const c = d.x * p + d.y * q + d.z * r; return c > 0 ? far / c : 9; })) + out));
   };
-  CRACK.forEach((line, n) => {
+  lines.forEach((line, n) => {
     for (let i = 0; i < line.length - 2; i += 2) for (let k = 0; k < 3; k++) { // crooked between its points
       const [a, b] = [k, k + 1].map((j) => { const u = j / 3, off = j % 3 ? (hash(seed + n * 5 + i * 3 + j) - 0.5) * 0.14 : 0; return at(line[i] + (line[i + 2] - line[i]) * u + off, line[i + 1] + (line[i + 3] - line[i + 1]) * u + off); });
       const w = thick * (n ? 0.75 : 1), g = new THREE.CylinderGeometry(w, w, a.distanceTo(b) + w, 5, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()));
@@ -110,11 +110,13 @@ function crackGeometry(planes, turn, seed, thick, out) {
   });
   return mergeGeometries(parts);
 }
-const CRACKS = [['#3a1408', 1, 0.062, -0.02], ['#ff9a1e', 1.7, 0.036, 0.02], ['#ffe08a', 2.4, 0.017, 0.045]].map(([colour, k, thick, out]) => ({ thick, out, m: new THREE.MeshBasicMaterial({ color: C(colour).multiplyScalar(k), fog: false }) }));
+const seams = (list) => list.map(([colour, k, thick, out]) => ({ thick, out, m: new THREE.MeshBasicMaterial({ color: C(colour).multiplyScalar(k), fog: false }) }));
+const CRACKS = seams([['#3a1408', 1, 0.062, -0.02], ['#ff9a1e', 1.7, 0.036, 0.02], ['#ffe08a', 2.4, 0.017, 0.045]]), DARK = seams([['#160a0c', 1, 0.046, 0.004]]);
 const halo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#fff'); f.addColorStop(0.3, 'rgba(255,255,255,.45)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const rays = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); for (const [a, l] of [[0, 62], [Math.PI / 2, 62], [Math.PI / 4, 26], [-Math.PI / 4, 26]]) { g.save(); g.rotate(a); const f = g.createLinearGradient(-l, 0, l, 0); f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(0.5, '#fff'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(-l, 0); g.lineTo(0, -2.6); g.lineTo(l, 0); g.lineTo(0, 2.6); g.fill(); g.restore(); } return new THREE.CanvasTexture(c); })();
 const glint = (map, colour, k = 1, front = true) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color: C(colour).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !front, fog: false }));
 
+const marksOf = (v) => (v.glowing ? 'glow' : v.cracked ? 'dark' : '');
 export function buildRock(seed, size, colour) {
   const h = (n) => hash(seed * 7.13 + n * 1.31), tone = C(['#8d8390', '#7c7689', '#94857f'][seed % 3]), group = new THREE.Group(), body = new THREE.Group(), pieces = [], N = 8 + size;
   const planes = Array.from({ length: 17 }, (_, i) => { const y = 1 - ((i + 0.5) / 17) * 2, a = i * 2.39996 + seed, r = Math.sqrt(1 - y * y), n = V(Math.cos(a) * r + (h(i) - 0.5) * 0.4, y + (h(i + 20) - 0.5) * 0.3, Math.sin(a) * r + (h(i + 40) - 0.5) * 0.4).normalize(); return [n.x, n.y, n.z, 0.8 + h(i + 60) * 0.2]; });
@@ -132,14 +134,14 @@ export function buildRock(seed, size, colour) {
   for (let i = 0; i < 6 + size * 3; i++) { const a = (h(i + 100) - 0.5) * 2.4, e = h(i + 130) * 1.3 - 0.15, n = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), s = 0.17 + h(i + 160) * 0.17; k.add(tip, C(colour).lerp(C('#ffffff'), 0.15), n.x * R * 1.02, n.y * R * 0.9, n.z * R * 0.92, { s: s * (0.8 + size * 0.25), rx: Math.PI / 2 - Math.asin(n.y) + (h(i) - 0.5) * 0.4, ry: Math.atan2(n.x, n.z), rz: (h(i + 9) - 0.5) * 0.5 }); spots.push(n.multiplyScalar(R * 1.12)); }
   const tips = k.mesh(lit), core = glint(halo, colour, 2.2, false), star = glint(rays, '#ffffff', 1.6); core.scale.setScalar(0); star.scale.setScalar(0);
   group.add(body, tips, core, star);
-  let open = 0, want = 0, broken = -1, shudder = 0, cracks = [];
+  let open = 0, want = 0, broken = -1, shudder = 0, cracks = [], look = '';
   return {
     group, R, crack() { want = 1; }, shake() { shudder = 0.45; }, get gone() { return broken > 1.5; },
-    // An old mistake is waiting in this rock: its cracks glow.
-    old(on) {
-      if (on === !!cracks.length) return;
-      cracks.forEach((c) => { body.remove(c); c.geometry.dispose(); }); cracks = on ? CRACKS.map(({ thick, out, m }) => new THREE.Mesh(crackGeometry(planes, body.rotation.y, seed, thick, out), m)) : [];
-      if (on) body.add(...cracks);
+    // Dark after a mistake. They glow, with more branches, when an old mistake is waiting in this rock.
+    marks(now) {
+      if (now === look) return; look = now;
+      cracks.forEach((c) => { body.remove(c); c.geometry.dispose(); }); cracks = (now === 'glow' ? CRACKS : now ? DARK : []).map(({ thick, out, m }) => new THREE.Mesh(crackGeometry(planes, body.rotation.y, seed, thick, out, now === 'glow' ? CRACK : CRACK.slice(0, 3)), m));
+      if (cracks.length) body.add(...cracks);
     },
     burst() {
       broken = 0; tips.visible = star.visible = false; for (const c of cracks) c.visible = false;
@@ -208,8 +210,8 @@ export function buildMine(puff, glow) {
     wall(list) {
       if (M.then) { M.then(); M.then = null; } // a slow device may not have shown the blow yet
       list.forEach((v, i) => {
-        if (M.rocks[i]?.id === v.id) return M.rocks[i].old(!!v.cracked);
-        const r = buildRock(v.id * 3 + v.size, v.size, v.gem.colour); r.id = v.id; r.gem = v.gem; r.rise = M.rocks[i] === undefined && !M.going.length ? 1 : 0; if (M.rocks[i]) M.going.push(M.rocks[i]); M.rocks[i] = r; r.old(!!v.cracked); group.add(r.group);
+        if (M.rocks[i]?.id === v.id) return M.rocks[i].marks(marksOf(v));
+        const r = buildRock(v.id * 3 + v.size, v.size, v.gem.colour); r.id = v.id; r.gem = v.gem; r.rise = M.rocks[i] === undefined && !M.going.length ? 1 : 0; if (M.rocks[i]) M.going.push(M.rocks[i]); M.rocks[i] = r; r.marks(marksOf(v)); group.add(r.group);
       });
     },
     choose(i) { if (M.then) { M.then(); M.then = null; } M.at = i; pick.visible = i >= 0; M.swing = -1; if (M.out) { M.out.leave = 0; } },

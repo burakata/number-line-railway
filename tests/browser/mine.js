@@ -28,7 +28,7 @@ module.exports = (t) => {
     assert.ok(await G.run(() => __run().q.related)); await G.answer(); assert.equal(await G.run(() => __run().found.at(-1).bright), false);
   });
 
-  const cards = (G) => G.run(() => [...document.querySelectorAll('.rocks button')].map((b) => ({ said: b.getAttribute('aria-label'), text: b.innerText.replace(/\s+/g, ' '), picks: [...b.querySelectorAll('.picks svg')].filter((x) => getComputedStyle(x).opacity === '1').length, cracked: b.matches('.cracked') })));
+  const cards = (G) => G.run(() => [...document.querySelectorAll('.rocks button')].map((b) => ({ said: b.getAttribute('aria-label'), text: b.innerText.replace(/\s+/g, ' '), picks: [...b.querySelectorAll('.picks svg')].filter((x) => getComputedStyle(x).opacity === '1').length, glowing: b.matches('.glowing') })));
   const WORDS = ['Easier question', 'Harder question', 'Hardest question'], MISSED = 'One you missed before. Put it right and the stone will shine.';
   // 7 × 8, missed two days ago, so it was due yesterday
   const missed = () => { const know = Memory.fresh(), day = Memory.dayOf(); Memory.record(know, { question: { text: '7 × 8 = □', answer: 56, station: n('t679'), stage: 1 }, ok: false, secs: 3, pace: 5, day: day - 2 }); return know; };
@@ -38,7 +38,7 @@ module.exports = (t) => {
       const G = await open(t, { save: { gems: { quartz: { n: 1, bright: false }, amber: { n: 1, bright: false }, agate: { n: 1, bright: false }, fluorite: { n: 1, bright: false } } } }); await G.play(mode, n('three'));
       const slots = await G.run(() => __run().mine.slots.map((s) => [s.gem.name, s.q.text.replace(' = □', '')])), list = await cards(G);
       list.forEach((c, i) => {
-        const [name, sum] = slots[i], tag = i ? 'New stone ' : ''; assert.equal(c.text, `${i + 1} ${tag}${name} ${WORDS[i]}`); assert.equal(c.picks, i + 1); assert.equal(c.cracked, false);
+        const [name, sum] = slots[i], tag = i ? 'New stone ' : ''; assert.equal(c.text, `${i + 1} ${tag}${name} ${WORDS[i]}`); assert.equal(c.picks, i + 1); assert.equal(c.glowing, false);
         assert.equal(c.said, `${['Small', 'Medium', 'Big'][i]} rock: ${name}. ${i ? 'New stone. ' : ''}${WORDS[i]}`);
         for (const said of [c.said, c.text]) assert.ok(!said.includes(sum));
       });
@@ -47,23 +47,30 @@ module.exports = (t) => {
     }
   });
 
-  t.test('mine: a mistake from an earlier day waits in one cracked rock, shines when put right, and comes back later', async (t) => {
+  t.test('mine: a mistake from an earlier day waits in one glowing rock, shines when put right, and comes back later', async (t) => {
     for (const mode of ['mine', 'dig']) {
       const G = await open(t, { save: { year: 3, know: missed() } }); await G.play(mode, n('t679'));
-      const list = await cards(G); assert.deepEqual(list.map((c) => c.cracked), [false, true, false]); assert.match(list[1].text, /^2 Cracked rock \w+ One you missed before\. Put it right and the stone will shine\.$/); assert.equal(list[1].picks, 0);
-      assert.ok(list[1].said.endsWith(`. Cracked rock. ${MISSED}`));
-      await G.page.click('[data-rock="1"]'); await G.phase('ask'); assert.match(await G.text(), /^(7 × 8|8 × 7) = □$/); assert.match(await G.page.innerText('#where'), /^Cracked rock/);
+      const list = await cards(G); assert.deepEqual(list.map((c) => c.glowing), [false, true, false]); assert.match(list[1].text, /^2 Glowing rock \w+ One you missed before\. Put it right and the stone will shine\.$/); assert.equal(list[1].picks, 0);
+      assert.ok(list[1].said.endsWith(`. Glowing rock. ${MISSED}`));
+      await G.page.click('[data-rock="1"]'); await G.phase('ask'); assert.match(await G.text(), /^(7 × 8|8 × 7) = □$/); assert.match(await G.page.innerText('#where'), /^Glowing rock/);
       await G.answer(); assert.match(await G.page.innerText('.found'), /You put it right!/); assert.equal(await G.run(() => __run().found[0].bright), true);
       const { know } = await G.saved(), F = know.facts.x7x8; assert.ok(F.due > Memory.dayOf()); assert.equal(F.box, 1, 'it counted as today\'s first answer');
-      await G.phase('pick'); assert.ok((await cards(G)).every((c) => !c.cracked));
+      await G.phase('pick'); assert.ok((await cards(G)).every((c) => !c.glowing));
     }
   });
 
+  t.test('mine: a mistake cracks the rock at once, and its card stays an ordinary one until the question is back', async (t) => {
+    const G = await open(t), marks = () => G.run(() => __run().mine.slots.map((s) => [!!s.cracked, !!s.glowing])); await G.play('mine', n('time')); const names = (await cards(G)).map((c) => c.text);
+    const miss = async (rock, asked) => { await G.page.click(`[data-rock="${rock}"]`); await G.phase('ask', asked); await G.answer(false); await G.next(); await G.phase('pick'); };
+    await miss(1, 1); assert.deepEqual(await marks(), [[false, false], [true, false], [false, false]]); assert.deepEqual((await cards(G)).map((c) => c.text), names);
+    await miss(0, 2); await miss(2, 3); assert.deepEqual(await marks(), [[true, false], [true, true], [true, false]]); assert.deepEqual((await cards(G)).map((c) => c.glowing), [false, true, false]);
+  });
+
   t.test('mine: only mistakes of the stations of this visit wait there, and a wrong answer takes nothing away', async (t) => {
-    const G = await open(t, { save: { year: 3, know: missed() } }); await G.play('mine', n('round')); assert.ok((await cards(G)).every((c) => !c.cracked)); await G.leave();
+    const G = await open(t, { save: { year: 3, know: missed() } }); await G.play('mine', n('round')); assert.ok((await cards(G)).every((c) => !c.glowing)); await G.leave();
     const F = await open(t, { save: { year: 3, know: missed() } }); await F.play('mine', n('t679')); const gem = await F.run(() => __run().mine.slots[1].gem.id);
     await F.page.click('[data-rock="1"]'); await F.phase('ask'); await F.answer(false); await F.next(); await F.phase('pick');
-    assert.equal(await F.run(() => __run().mine.slots[1].gem.id), gem); assert.ok((await cards(F)).every((c) => !c.cracked)); assert.equal(await F.run(() => __run().right), 0);
+    assert.equal(await F.run(() => __run().mine.slots[1].gem.id), gem); assert.ok((await cards(F)).every((c) => !c.glowing)); assert.equal(await F.run(() => __run().right), 0);
   });
 
   t.test('mine: the counter says 1 stone and 2 stones', async (t) => {
@@ -72,7 +79,7 @@ module.exports = (t) => {
   });
 
   for (const size of SIZES) t.test(`the rocks fit on a ${size.join(' by ')} screen, with everything on them`, async (t) => {
-    const G = await open(t, { size, save: { year: 3, know: missed() } }); await G.play('dig', n('t679')); // a cracked rock between two new stones, under the clock
+    const G = await open(t, { size, save: { year: 3, know: missed() } }); await G.play('dig', n('t679')); // a glowing rock between two new stones, under the clock
     for (const last of [false, true]) {
       if (last) await G.run(() => { const s = __run().mine.slots; s.forEach((v, i) => { v.gem = Gems.byId(['fluorite', 'amethyst', 'sapphire'][i]); }); document.querySelectorAll('.rocks b').forEach((b, i) => { b.textContent = s[i].gem.name; }); }); // the longest names
       const bad = await G.run(() => {

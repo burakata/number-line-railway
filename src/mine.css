@@ -27,10 +27,10 @@
 .picks[data-n="1"] svg:nth-child(n + 2), .picks[data-n="2"] svg:nth-child(3) { opacity: .22; }
 .tag { position: absolute; right: 12px; top: 11px; background: var(--ink); color: #fff; font: 700 15px/1 var(--text); padding: 5px 9px; border-radius: 6px; }
 /* The rock with an old mistake in it */
-.rocks .cracked { background: #FFF4CF; outline: 3px solid var(--yellow); outline-offset: -3px; }
-.rocks .cracked:hover { background: #FFFAE8; }
-.cracked .tag { background: var(--yellow); color: var(--ink); }
-.cracked .hard { color: var(--ink); max-width: 290px; }
+.rocks .glowing { background: #FFF4CF; outline: 3px solid var(--yellow); outline-offset: -3px; }
+.rocks .glowing:hover { background: #FFFAE8; }
+.glowing .tag { background: var(--yellow); color: var(--ink); }
+.glowing .hard { color: var(--ink); max-width: 290px; }
 .found { font: 400 27px/1.2 var(--display); color: var(--good); }
 .results.gems { grid-template-columns: minmax(300px, 1fr) 1.7fr; gap: 20px 36px; padding-block: 22px 24px; }
 .stone h2 { font-size: clamp(30px, 3.4vw, 42px); }
@@ -99,7 +99,7 @@
   .rocks kbd { display: none; }
   .rocks b { font-size: 20px; }
   .hard { flex-direction: column; font-size: 15px; line-height: 1.15; }
-  .rocks button:not(.cracked) .hard { width: min-content; }
+  .rocks button:not(.glowing) .hard { width: min-content; }
   .tag { left: 4px; right: 4px; top: 8px; font-size: 14px; text-align: center; padding: 4px 2px; }
   [data-view="gems"] .scene { height: 38vh; }
   [data-view="play"]:is([data-mode="mine"], [data-mode="dig"]) .scene { height: 34vh; }
