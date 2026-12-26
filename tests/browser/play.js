@@ -25,6 +25,16 @@ module.exports = (t) => {
     await G.page.keyboard.press('Backspace'); await G.answer(); assert.equal(await G.run(() => __run().right), 1);
   });
 
+  t.test('clock: the colon comes by itself, on the keypad and the keyboard, and stays after a mistake', async (t) => {
+    const G = await open(t); await G.play('mine', n('time')); await G.page.click('[data-rock="1"]'); await G.phase('ask');
+    const seen = () => G.page.textContent('.slot'), all = []; await G.run(() => { __run().q.answer = '11:50'; });
+    for (const k of '1212') { await G.page.click(`#pad [data-key="${k}"]`); all.push(await seen()); } assert.deepEqual(all, ['1', '12', '1:21', '12:12']);
+    await G.page.click('#pad [data-key="Backspace"]'); assert.equal(await seen(), '1:21'); await G.page.keyboard.press('2');
+    await G.page.keyboard.press('Enter'); assert.equal(await seen(), '12:12', 'crossed out as it was written'); await G.next();
+    await G.phase('pick'); await G.page.click('[data-rock="1"]'); await G.phase('ask', 2); await G.run(() => { __run().q.answer = '11:50'; });
+    for (const k of '11:50') await G.page.keyboard.press(k); assert.equal(await seen(), '11:50'); await G.page.keyboard.press('Enter'); assert.equal(await G.run(() => __run().right), 1);
+  });
+
   t.test('rocks: once one is chosen its sum is read out in whole words, with its gap, its fraction and its minus', async (t) => {
     for (const [id, rock, want] of [['frac3', 0, /^1\/\d+ of \d+ = what$/], ['bonds10', 0, /^\d \+ what = 10$/], ['below0', 2, /^minus \d \+ \d+ = what$/], ['coins', 0, /^Coins: \d+p, \d+p\. what p altogether$/]]) {
       const G = await open(t, { save: { year: Math.floor(n(id) / 6) } }); await G.play('mine', n(id));
