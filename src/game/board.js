@@ -2,7 +2,7 @@
 (function (Game) {
   'use strict';
 
-  const { STATIONS, STAGES } = Questions;
+  const { STATIONS, STAGES, shown } = Questions;
   const { $, state, body, drawGem, set, scene, rich, picture, DIGS, RACE_TO, calm } = Game;
 
   const LAMP = '<svg viewBox="0 0 28 40" aria-hidden="true"><path d="M9 7a5 5 0 0 1 10 0" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 9h16l2 6H4zM5 33h18v5H5z" fill="currentColor"/><rect class="glow" x="6" y="15" width="16" height="18" rx="3"/></svg>';
@@ -56,11 +56,11 @@
 
   function ask(look = '', noteHtml = '', visual = state.run.q.visual) {
     const q = state.run.q, el = $('ask');
-    const shown = q.choices || q.options ? (state.run.typed || '') : state.run.typed.replace('-', '−');
+    const given = q.choices || q.options ? (state.run.typed || '') : shown(q, state.run.typed);
     const plain = q.text.replace(/[{}]/g, '');
     el.className = 'ask ' + look;
     el.innerHTML = (visual ? picture(visual) : '') +
-      `<div class="sum ${plain.length > 15 || q.visual ? 'long' : plain.length > 12 ? 'mid' : ''}">${rich(q.text, `<span class="slot">${rich(shown)}</span>`)}</div><div class="note ${look.startsWith('is-wrong') ? 'bad' : ''}">${noteHtml}</div>`;
+      `<div class="sum ${plain.length > 15 || q.visual ? 'long' : plain.length > 12 ? 'mid' : ''}">${rich(q.text, `<span class="slot">${rich(given)}</span>`)}</div><div class="note ${look.startsWith('is-wrong') ? 'bad' : ''}">${noteHtml}</div>`;
   }
 
   function updateHud() {

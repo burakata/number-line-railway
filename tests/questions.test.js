@@ -265,6 +265,15 @@ test('keys: every answer can be typed with the keys its topic shows', () => {
   assert.deepEqual(Q.STATIONS.filter((s) => s.keys).map((s) => s.id), ['time', 'below0', 'tenths', 'x10', 'dec5', 'neg6', 'equiv']);
 });
 
+test('clock: the colon comes by itself before the last two digits, and what is seen is what counts', () => {
+  const clock = { answer: '11:50', time: true }, type = (keys, q = clock) => [...keys].reduce((typed, k) => Q.typing(q, typed, k), '');
+  for (const [keys, seen] of [['1', '1'], ['11', '11'], ['115', '1:15'], ['1150', '11:50'], ['450', '4:50'], ['0450', '04:50'], ['11:', '11:'], ['11:5', '11:5'], ['11:50', '11:50'], ['4:50', '4:50']]) assert.equal(Q.shown(clock, type(keys)), seen, keys);
+  for (const keys of ['11505', '11:505', '1150:', '11::50']) assert.equal(Q.shown(clock, type(keys)), '11:50', keys + ': nothing after the minutes, and one colon');
+  assert.equal(Q.shown(clock, type('115:')), '1:15', 'it is there already');
+  for (const keys of ['115', '1150', '450', '4:50']) assert.equal(Q.isRight({ answer: Q.shown(clock, type(keys)), time: true }, type(keys)), true, keys);
+  assert.equal(Q.shown({ answer: 1150 }, '1150'), '1150', 'only for a time'); assert.equal(Q.shown({ answer: -4 }, '-4'), '−4');
+});
+
 test('clock: the time is written, with or without the colon', () => {
   const q = { answer: '3:05', time: true };
   for (const given of ['3:05', '03:05', '305']) assert.ok(Q.isRight(q, given), given);
