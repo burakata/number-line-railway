@@ -79,7 +79,7 @@
     $('where').innerHTML = '<span>Which rock?</span>';
     const { slots } = state.run.mine;
     $('pad').innerHTML = `<div class="rocks">${slots.map(rock).join('')}</div>`;
-    main.querySelectorAll('.rocks canvas').forEach((c, i) => drawGem(c, slots[i].gem, !!slots[i].cracked));
+    main.querySelectorAll('.rocks canvas').forEach((c, i) => drawGem(c, slots[i].gem, !!slots[i].glowing));
     $('live').textContent = `${state.run.card ? showCard(state.run.card) : ''}Which rock? Press 1, 2 or 3.`;
     updateHud();
   }
@@ -145,7 +145,7 @@
     if (!timedOut && unfinished(state.run.q, given)) { const say = 'Write the minutes too, with two digits.'; main.querySelector('.note').innerHTML = `<span class="tip">${say}</span>`; $('live').textContent = say; return; }
     const q = state.run.q, ok = isRight(q, given), secs = state.run.since;
     state.run.typed = given;
-    const old = state.run.mine && state.save.know.facts[Memory.keyOf(q)], putRight = !!state.run.mine && ok && (!!state.run.mine.slots[state.run.slot].cracked || !!old && old.due <= today()); // missed before, right now
+    const old = state.run.mine && state.save.know.facts[Memory.keyOf(q)], putRight = !!state.run.mine && ok && (!!state.run.mine.slots[state.run.slot].glowing || !!old && old.due <= today()); // missed before, right now
     // Times in the mine are not taken as speed.
     Memory.record(state.save.know, { question: q, ok, secs, pace: q.station === null ? 5 : STATIONS[q.station].pace, day: today(), sure: !q.options && !state.run.mine });
     if (ok && state.run.mode !== 'check' && !calm(state.run.mode) && !state.run.mine) state.save.pace = state.save.pace * 0.9 + Math.min(15, secs) * 0.1;

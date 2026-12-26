@@ -135,7 +135,7 @@ Aynı incelemedeki üç oyun önerisi:
 25 Aralık'ta yapıldı, **henüz yayında değil**. Onaylanan biçimi [14. kararda](decisions/active.md).
 
 - Kaya artık sorusunu göstermez. Taşı, adı ve zorluğu (bir, iki ya da üç kazma) görünür. Soru kaya seçilince gelir.
-- Daha önce yanlış yapılan bir soru çatlak kayada bekler, aynı anda en çok bir tane. Düzeltilince taş parlak çıkar. Yanlış cevap bir şey götürmez.
+- Yanlış yapılan kaya hemen koyu çatlar. O soru iki seçim sonra geri gelince çatlaklar parlar ve kartta "Glowing rock" yazar, aynı anda en çok bir tane. Düzeltilince taş parlak çıkar. Yanlış cevap bir şey götürmez.
 - Büyük kaya her zaman konunun en zor sorusunu sorar. İki konuda (Three-digit numbers, Make 100) sıra yanlıştı, yedi konuda en zor sorular arasına kolay olanlar karışıyordu, Year 3 ve 4'ün beş tablo konusunda da 2 ve 10 katları (□ × 7 = 14). Aşamalar öteki oyunlarda da kullanılır, orada da değişti. Kayıtlı ilerleme geçerli kalır.
 - Madendeki süre hâlâ hız sayılmaz.
 

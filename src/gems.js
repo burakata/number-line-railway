@@ -1,5 +1,5 @@
 /* The gem mine. Three rocks wait in the wall: a bigger rock holds a harder question
-   and a rarer stone. A cracked one holds a question that was missed before. Afterwards the stones that came loose fall from the roof and are
+   and a rarer stone. A glowing one holds a question that was missed before. Afterwards the stones that came loose fall from the roof and are
    caught in a cart. Nothing is ever taken away from the cabinet.
    Loaded as a plain script in the browser and with require() in the tests. */
 (function (root) {
@@ -98,37 +98,38 @@
       return pick(r, old.filter((g) => g.id !== not));
     }
     function fill(size, not) { return { id: ++made, size, gem: gem(size, not), q: question(size) }; }
-    /* A missed question comes back in a rock of the same size, two picks later, and that rock is cracked. One is cracked at a time,
+    /* A rock cracks as soon as its question is missed. That question comes back in a rock of the same size, two picks later, and the
+       cracks of that rock glow. One glows at a time,
        until it is chosen. Those of this visit go first, then those of earlier days, with two picks in between.
        The other form of a fact comes back in an ordinary rock: it is a second go, and its stone does not shine for it. */
     function settle() {
-      if (!slots.some((s) => s.cracked)) {
+      if (!slots.some((s) => s.glowing)) {
         const i = again.findIndex(({ at, q }) => at <= picks && !q.related);
-        if (i >= 0) { const { size, q } = again.splice(i, 1)[0]; crack(size, { ...q, repeat: true }); } else if (picks >= rest && waiting.length) { const q = waiting.shift(); crack(q.stage, q); }
+        if (i >= 0) { const { size, q } = again.splice(i, 1)[0]; light(size, { ...q, repeat: true }); } else if (picks >= rest && waiting.length) { const q = waiting.shift(); light(q.stage, q); }
       }
       for (let i = again.length - 1; i >= 0; i--) {
         const { at, size, q } = again[i];
-        if (at > picks || !q.related || slots[size].cracked || slots[size].q.related) continue; // another form never takes the place of a missed one, nor of another
+        if (at > picks || !q.related || slots[size].glowing || slots[size].q.related) continue; // another form never takes the place of a missed one, nor of another
         again.splice(i, 1); slots[size].q = { ...q, repeat: true };
       }
     }
-    function crack(size, q) {
+    function light(size, q) {
       const s = slots[size]; if (s.q.related) again.push({ at: picks, size, q: s.q }); // it has its turn afterwards
-      s.q = q; s.cracked = true; recent.push(q.key);
+      s.q = q; s.glowing = true; recent.push(q.key);
     }
     return {
       slots,
       // The stone comes out and a new rock takes its place. bright: found shining.
       took(i, bright) {
-        const { gem: g, size, q, cracked } = slots[i], other = q.repeat && !q.related && related(q), found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
-        mine.add(g.id); picks++; if (cracked) rest = picks + 2; slots[i] = fill(size, g.id); if (other) again.push({ at: picks + 2, size, q: other }); settle();
+        const { gem: g, size, q, glowing } = slots[i], other = q.repeat && !q.related && related(q), found = { id: g.id, bright, isNew: !mine.has(g.id), miles: MILES[size] + (bright ? 2 : 0) };
+        mine.add(g.id); picks++; if (glowing) rest = picks + 2; slots[i] = fill(size, g.id); if (other) again.push({ at: picks + 2, size, q: other }); settle();
         return found;
       },
       // The stone is still in there: the same rock, with another question.
       missed(i) {
         const s = slots[i];
-        picks++; if (s.cracked) rest = picks + 2; if (!s.q.repeat) again.push({ at: picks + 2, size: s.size, q: s.q });
-        s.q = question(s.size); s.cracked = false; settle();
+        picks++; if (s.glowing) rest = picks + 2; if (!s.q.repeat) again.push({ at: picks + 2, size: s.size, q: s.q });
+        s.q = question(s.size); s.glowing = false; s.cracked = true; settle();
       },
     };
   }
