@@ -404,6 +404,10 @@
   const clean = (s) => String(s).replace('−', '-').replace(/,/g, '');
   // A time as hours and minutes: 3:45, 03:45 or 345. The last two digits are always the minutes.
   const readTime = (given) => { const m = String(given).match(/^(\d{1,2}):?(\d\d)$/); return m && `${+m[1]}:${m[2]}`; };
+  // What the box shows. The colon of a time comes by itself: 115 is 1:15, and with one more digit 11:50.
+  const shown = (question, typed) => (question.time && /^\d{3,4}$/.test(typed) ? typed.replace(/(?=\d\d$)/, ':') : typed.replace('-', '−'));
+  // One more key. A time takes one colon and nothing after its minutes.
+  const typing = (question, typed, k) => (question.time && (k === ':' ? /:|\d{3}/ : /:\d\d|\d{4}/).test(typed) ? typed : typed + k);
   const unfinished = (question, given) => !!question.time && !readTime(given);
   function isRight(question, given) {
     if (question.choices) return given === question.answer;
@@ -524,7 +528,7 @@
     return shuffle(r, out);
   }
 
-  const api = { YEARS, STATIONS, STAGES, TOP, make, isRight, unfinished, timesTip, divideTip, fmt, createLadder, createDealer, createCourse, options, tablesCheck };
+  const api = { YEARS, STATIONS, STAGES, TOP, make, isRight, unfinished, shown, typing, timesTip, divideTip, fmt, createLadder, createDealer, createCourse, options, tablesCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Questions = api;
 })(typeof window !== 'undefined' ? window : globalThis);

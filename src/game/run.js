@@ -3,7 +3,7 @@
   'use strict';
 
   const {
-    YEARS, STATIONS, STAGES, isRight, unfinished, createLadder, createDealer, createCourse, options,
+    YEARS, STATIONS, STAGES, isRight, unfinished, shown, typing, createLadder, createDealer, createCourse, options,
     tablesCheck, make,
   } = Questions;
   const { STOPS } = Story;
@@ -133,10 +133,10 @@
     if (k === 'Enter') return submit(state.run.typed);
     if (k === 'Backspace') state.run.typed = state.run.typed.slice(0, -1);
     else if (k === '-' || k === '−') { if (keysNow() === '−') state.run.typed = state.run.typed.startsWith('-') ? state.run.typed.slice(1) : '-' + state.run.typed; }
-    else if (k === '.' || k === ':') { if (keysNow() === k && !state.run.typed.includes(k)) state.run.typed += k; }
-    else if (state.run.typed.length < (state.run.q.time ? 5 : 7)) state.run.typed += k;
+    else if (k === '.' || k === ':') { if (keysNow() === k && !state.run.typed.includes(k)) state.run.typed = typing(state.run.q, state.run.typed, k); }
+    else if (state.run.typed.length < 7) state.run.typed = typing(state.run.q, state.run.typed, k);
     const slot = main.querySelector('.slot');
-    if (slot) slot.textContent = state.run.typed.replace('-', '−');
+    if (slot) slot.textContent = shown(state.run.q, state.run.typed);
   }
 
   function submit(given, timedOut) {
