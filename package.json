@@ -11,9 +11,9 @@
     "site": "node scripts/make-site.js"
   },
   "devDependencies": {
-    "@fontsource/cabin": "^5.3.1",
-    "@fontsource/hammersmith-one": "^5.3.1",
-    "@fontsource/lato": "^5.3.1",
+    "@fontsource/cabin": "^6.0.1",
+    "@fontsource/hammersmith-one": "^6.0.0",
+    "@fontsource/lato": "^6.0.1",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0"
